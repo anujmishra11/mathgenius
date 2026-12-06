@@ -28,6 +28,7 @@ final class MathDiagramView extends View {
     private int[] args = new int[0];
     private boolean showVisualHint = false;
     private boolean explainMode = false;
+    private float textScale = 1.0f;
     private String explainSource = "";
     private String answerSource = "";
 
@@ -73,13 +74,18 @@ final class MathDiagramView extends View {
         invalidate();
     }
 
+    void setTextScale(float scale) {
+        this.textScale = Math.max(0.8f, Math.min(1.3f, scale));
+        invalidate();
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float w = getWidth();
         float h = getHeight();
         if (w <= 0 || h <= 0) return;
-        float d = getResources().getDisplayMetrics().density;
+        float d = getResources().getDisplayMetrics().density * textScale;
 
         // Subtle blueprint graph-paper grid
         strokePaint.setColor(0x1494E2CD);

@@ -99,6 +99,23 @@ final class MathStore {
         prefs(c).edit().putBoolean("sfx_enabled", enabled).apply();
     }
 
+    static boolean isReducedMotion(Context c) {
+        if (prefs(c).contains("reduced_motion")) {
+            return prefs(c).getBoolean("reduced_motion", false);
+        }
+        try {
+            float scale = android.provider.Settings.Global.getFloat(
+                    c.getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+            return scale == 0f;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    static void setReducedMotion(Context c, boolean reduced) {
+        prefs(c).edit().putBoolean("reduced_motion", reduced).apply();
+    }
+
     static boolean isShowExamConditions(Context c) {
         return prefs(c).getBoolean("show_exam_conditions", false);
     }
@@ -108,7 +125,7 @@ final class MathStore {
     }
 
     static int getTotalSolvedCount(Context c) {
-        return getSeenIds(c).size();
+        return getSolvedIds(c).size();
     }
 
     static int getStreakDays(Context c) {
@@ -188,6 +205,27 @@ final class MathStore {
         return false;
     }
 
+    static Set<String> getSolvedIds(Context c) {
+        return new HashSet<>(prefs(c).getStringSet("solved_ids", Collections.emptySet()));
+    }
+
+    static void markSolved(Context c, String id) {
+        if (id == null || id.isEmpty()) return;
+        Set<String> solved = getSolvedIds(c);
+        if (solved.add(id)) {
+            prefs(c).edit().putStringSet("solved_ids", solved).apply();
+        }
+    }
+
+    static int countSolvedInPool(Context c, List<MathQuestion> pool) {
+        Set<String> solved = getSolvedIds(c);
+        int count = 0;
+        for (MathQuestion q : pool) {
+            if (solved.contains(q.id)) count++;
+        }
+        return count;
+    }
+
     static Set<String> getSeenIds(Context c) {
         return new HashSet<>(prefs(c).getStringSet("seen_ids", Collections.emptySet()));
     }
@@ -235,7 +273,7 @@ final class MathStore {
     static int getLowestSectionSolved(Context c) {
         int[] counts = new int[6];
         for (int t = 0; t < 6; t++) {
-            counts[t] = countSeenInPool(c, MathBank.getTopicQuestions(t));
+            counts[t] = countSolvedInPool(c, MathBank.getTopicQuestions(t));
         }
         return getMinSectionSolved(counts);
     }
@@ -263,7 +301,7 @@ final class MathStore {
         int minSize = Integer.MAX_VALUE;
         for (int t = 0; t < 6; t++) {
             List<MathQuestion> pool = MathBank.getTopicQuestions(t);
-            counts[t] = countSeenInPool(c, pool);
+            counts[t] = countSolvedInPool(c, pool);
             minSize = Math.min(minSize, pool.size());
         }
         if (isExamThresholdMet(examIdx, counts, minSize)) {
@@ -353,6 +391,10 @@ final class MathStore {
     static void markDailyQuestDone(Context c, int questBit) {
         long today = System.currentTimeMillis() / 86_400_000L;
         int mask = getDailyQuestMask(c) | (1 << questBit);
+        // Quest bit 1 ("Explore Geometry & Logic") completes only when BOTH Geometry (bit 3) and Logic (bit 4) are done
+        if ((mask & (1 << 3)) != 0 && (mask & (1 << 4)) != 0) {
+            mask |= (1 << 1);
+        }
         prefs(c).edit()
                 .putLong("daily_quest_day", today)
                 .putInt("daily_quest_mask", mask)

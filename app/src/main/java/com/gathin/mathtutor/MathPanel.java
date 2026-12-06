@@ -68,6 +68,7 @@ final class MathPanel extends FrameLayout {
     private final KingdomBadgeView[] topicKingdoms = new KingdomBadgeView[6];
     private final View[] topicBars = new View[6];
     private final TextView[] examBtns = new TextView[5]; // 4 Full Exams + 1 Quick 15m
+    private TextView resumeExamBtn;
     private TextView lockNoticeBanner;
 
     // Quiz views
@@ -119,6 +120,7 @@ final class MathPanel extends FrameLayout {
     private TextView setDecBtn;
     private TextView setIncBtn;
     private TextView setConditionsBtn;
+    private TextView setMotionBtn;
     private TextView setFruitBookBtn;
     private TextView setCloseBtn;
 
@@ -403,7 +405,7 @@ final class MathPanel extends FrameLayout {
                 tTitle.setText(MathStore.TOPIC_ICONS[topic] + "  " + MathStore.TOPIC_TITLES[topic]);
                 textCol.addView(tTitle);
 
-                TextView tSub = makeText(12, 0xFFB8D4CC, false);
+                TextView tSub = makeText(13, 0xFFB8D4CC, false);
                 tSub.setPadding(0, dp(4), 0, dp(6));
                 textCol.addView(tSub);
                 topicSubs[topic] = tSub;
@@ -465,6 +467,13 @@ final class MathPanel extends FrameLayout {
             examBtns[i] = eb;
         }
         root.addView(examRow, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        resumeExamBtn = makePrimaryPill("", v -> resumeSavedExam());
+        resumeExamBtn.setGravity(Gravity.CENTER);
+        resumeExamBtn.setVisibility(View.GONE);
+        LinearLayout.LayoutParams relp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        relp.topMargin = dp(8);
+        root.addView(resumeExamBtn, relp);
 
         lockNoticeBanner = makeText(13, 0xFFFDE68A, true);
         lockNoticeBanner.setGravity(Gravity.CENTER);
@@ -633,7 +642,7 @@ final class MathPanel extends FrameLayout {
             cb.setEllipsize(TextUtils.TruncateAt.END);
             cb.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
             cb.setPadding(dp(12), dp(10), dp(12), dp(10));
-            cb.setMinHeight(dp(46));
+            cb.setMinHeight(dp(54));
             cb.setFocusable(true);
             cb.setFocusableInTouchMode(true);
             cb.setClickable(true);
@@ -828,6 +837,9 @@ final class MathPanel extends FrameLayout {
         setConditionsBtn = makePill("", v -> toggleExamConditions());
         addSettingRow(panel, "Show Exam Conditions", setConditionsBtn);
 
+        setMotionBtn = makePill("", v -> toggleReducedMotion());
+        addSettingRow(panel, "Reduced Motion", setMotionBtn);
+
         LinearLayout bottomRow = new LinearLayout(c);
         bottomRow.setOrientation(LinearLayout.HORIZONTAL);
         bottomRow.setGravity(Gravity.END);
@@ -898,6 +910,7 @@ final class MathPanel extends FrameLayout {
         setVoiceStyleBtn.setText("🎙 " + MathStore.VOICE_LABELS[MathStore.getVoicePreset(getContext())] + " ▾");
         setExamTimeBtn.setText("⏱ " + MathStore.getExamDurationMin(getContext()) + " min ▾");
         setConditionsBtn.setText(MathStore.isShowExamConditions(getContext()) ? "👁 Shown" : "🙈 Hidden");
+        setMotionBtn.setText(MathStore.isReducedMotion(getContext()) ? "🧘 ON" : "✨ OFF");
         updateScaleButtons();
     }
 
@@ -1225,8 +1238,9 @@ final class MathPanel extends FrameLayout {
         stopSpeaking();
 
         setBackgroundFocusBlocked(false);
+        boolean reduced = MathStore.isReducedMotion(getContext());
         notebookBackdrop.setVisibility(View.VISIBLE);
-        notebookBackdrop.setAnimating(true);
+        notebookBackdrop.setAnimating(!reduced);
         transitionIn(welcomeLayer);
         homeLayer.setVisibility(View.GONE);
         quizLayer.setVisibility(View.GONE);
@@ -1240,7 +1254,7 @@ final class MathPanel extends FrameLayout {
         int stage = MathStore.getDragonStage(totalSolved);
         int nextTarget = MathStore.getNextDragonThreshold(totalSolved);
         welcomeMascot.bind(totalSolved);
-        welcomeMascot.setAnimating(true);
+        welcomeMascot.setAnimating(!reduced);
 
         welcomeTitle.setText("🐉 Draco wants help!");
         String growthMsg = (stage >= 4)
@@ -1249,8 +1263,9 @@ final class MathPanel extends FrameLayout {
         welcomeStageText.setText(growthMsg);
 
         int mask = MathStore.getDailyQuestMask(getContext());
+        int geoLogicDone = (((mask & (1 << 3)) != 0) ? 1 : 0) + (((mask & (1 << 4)) != 0) ? 1 : 0);
         String q1 = ((mask & 1) != 0 ? "✅" : "□") + " Solve Pattern Puzzles";
-        String q2 = ((mask & 2) != 0 ? "✅" : "□") + " Explore Geometry & Logic";
+        String q2 = ((mask & 2) != 0 ? "✅" : "□") + " Explore Geometry & Logic" + ((mask & 2) == 0 && geoLogicDone == 1 ? " (1/2)" : "");
         String q3 = ((mask & 4) != 0 ? "✅" : "□") + " Finish Today's 5-Q Dragon Quest";
         welcomeQuestList.setText("TODAY'S QUEST (" + MathStore.countDailyQuestsDone(getContext()) + "/3)\n" + q1 + "\n" + q2 + "\n" + q3);
 
@@ -1264,7 +1279,7 @@ final class MathPanel extends FrameLayout {
 
         setBackgroundFocusBlocked(false);
         notebookBackdrop.setVisibility(View.VISIBLE);
-        notebookBackdrop.setAnimating(true);
+        notebookBackdrop.setAnimating(!MathStore.isReducedMotion(getContext()));
         welcomeMascot.setAnimating(false);
         welcomeLayer.setVisibility(View.GONE);
         transitionIn(homeLayer);
@@ -1286,16 +1301,16 @@ final class MathPanel extends FrameLayout {
 
         for (int t = 0; t < 6; t++) {
             List<MathQuestion> pool = MathBank.getTopicQuestions(t);
-            int seen = MathStore.countSeenInPool(getContext(), pool);
-            topicKingdoms[t].bind(seen, pool.size(), MathStore.TOPIC_ACCENTS[t]);
-            topicSubs[t].setText(topicKingdoms[t].getKingdomTierName() + " · " + topicKingdoms[t].getPercent() + "% (" + seen + "/" + pool.size() + ")");
-            final int fSeen = seen;
+            int solved = MathStore.countSolvedInPool(getContext(), pool);
+            topicKingdoms[t].bind(solved, pool.size(), MathStore.TOPIC_ACCENTS[t]);
+            topicSubs[t].setText(topicKingdoms[t].getKingdomTierName() + " · " + topicKingdoms[t].getPercent() + "% (" + solved + "/" + pool.size() + ")");
+            final int fSolved = solved;
             final int fTotal = Math.max(1, pool.size());
             final View bar = topicBars[t];
             bar.post(() -> {
                 View parent = (View) bar.getParent();
                 if (parent != null && parent.getWidth() > 0) {
-                    int fillW = Math.round(parent.getWidth() * Math.min(1f, (float) fSeen / fTotal));
+                    int fillW = Math.round(parent.getWidth() * Math.min(1f, (float) fSolved / fTotal));
                     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
                     lp.width = fillW;
                     bar.setLayoutParams(lp);
@@ -1304,6 +1319,12 @@ final class MathPanel extends FrameLayout {
         }
 
         updateExamButtons();
+        if (SessionManager.hasSavedExam(getContext())) {
+            resumeExamBtn.setText(SessionManager.getSavedExamSummary(getContext()));
+            resumeExamBtn.setVisibility(View.VISIBLE);
+        } else {
+            resumeExamBtn.setVisibility(View.GONE);
+        }
 
         topicCards[0].post(topicCards[0]::requestFocus);
     }
@@ -1388,6 +1409,27 @@ final class MathPanel extends FrameLayout {
             remainingSec = MathStore.getExamDurationMin(getContext()) * 60;
         }
         beginSession();
+        SessionManager.saveExam(getContext(), examIdx, qIdx, remainingSec, sessionQs, examAnswers);
+        handler.removeCallbacks(timerTick);
+        handler.postDelayed(timerTick, 1000L);
+    }
+
+    private void resumeSavedExam() {
+        SessionManager.SavedExam saved = SessionManager.loadSavedExam(getContext());
+        if (saved == null) {
+            resumeExamBtn.setVisibility(View.GONE);
+            return;
+        }
+        isExamMode = true;
+        isReviewMode = false;
+        isDailyAdventure = false;
+        currentExamIdx = saved.examIdx;
+        sessionQs = saved.questions;
+        remainingSec = saved.remainingSec;
+        beginSession();
+        qIdx = saved.qIdx;
+        examAnswers = saved.answers;
+        renderQuestion();
         handler.removeCallbacks(timerTick);
         handler.postDelayed(timerTick, 1000L);
     }
@@ -1440,9 +1482,14 @@ final class MathPanel extends FrameLayout {
                 : MathStore.TOPIC_ICONS[currentTopic] + " "));
         quizHeaderInfo.setText(prefix + "Q " + (qIdx + 1) + " / " + sessionQs.size());
         int totalSolved = MathStore.getTotalSolvedCount(getContext());
+        boolean reduced = MathStore.isReducedMotion(getContext());
         quizMascot.bind(totalSolved);
+        quizMascot.setAnimating(!reduced);
         quizMascot.setMood(MascotView.MOOD_IDLE);
         quizFruitBadge.setText("🌳 " + FruitCatalog.countUnlocked(totalSolved) + "/25");
+        float scale = MathStore.getTextScale(getContext());
+        diagramView.setTextScale(scale);
+        explainDiagramView.setTextScale(scale);
 
         if (isExamMode) {
             quizPointsBadge.setText(q.points + " pts");
@@ -1536,6 +1583,8 @@ final class MathPanel extends FrameLayout {
 
     private void skipCurrentQuestion() {
         if (!isExamMode) return;
+        SessionManager.saveExam(getContext(), currentExamIdx, Math.min(qIdx + 1, sessionQs.size() - 1),
+                remainingSec, sessionQs, examAnswers);
         if (qIdx + 1 < sessionQs.size()) {
             qIdx++;
             renderQuestion();
@@ -1550,6 +1599,8 @@ final class MathPanel extends FrameLayout {
 
         if (isExamMode) {
             examAnswers[qIdx] = idx;
+            SessionManager.saveExam(getContext(), currentExamIdx, Math.min(qIdx + 1, sessionQs.size() - 1),
+                    remainingSec, sessionQs, examAnswers);
             if (qIdx + 1 < sessionQs.size()) {
                 qIdx++;
                 renderQuestion();
@@ -1562,23 +1613,25 @@ final class MathPanel extends FrameLayout {
         answeredCurrent = true;
         if (!isReviewMode) {
             MathStore.markSeen(getContext(), q.id);
-            MathStore.recordDailyActivity(getContext());
-            if (q.topic == MathStore.TOPIC_PATTERNS) MathStore.markDailyQuestDone(getContext(), 0);
-            if (q.topic == MathStore.TOPIC_GEOMETRY || q.topic == MathStore.TOPIC_LOGIC) {
-                MathStore.markDailyQuestDone(getContext(), 1);
-            }
         }
 
         animatePress(choiceBtns[idx]);
         boolean sfx = MathStore.isSfxEnabled(getContext());
         boolean correct = (idx == q.correctIdx);
         if (correct) {
+            MathStore.markSolved(getContext(), q.id);
+            MathStore.recordDailyActivity(getContext());
+            if (q.topic == MathStore.TOPIC_PATTERNS) MathStore.markDailyQuestDone(getContext(), 0);
+            if (q.topic == MathStore.TOPIC_GEOMETRY) MathStore.markDailyQuestDone(getContext(), 3);
+            if (q.topic == MathStore.TOPIC_LOGIC) MathStore.markDailyQuestDone(getContext(), 4);
             earnedPoints += q.points;
             if (q.points == 3) c3Hit++;
             else if (q.points == 4) c4Hit++;
             else c5Hit++;
             quizMascot.setMood(MascotView.MOOD_CELEBRATE);
-            particleView.burst(ParticleView.MODE_CELEBRATE, getWidth() * 0.5f, getHeight() * 0.42f);
+            if (!MathStore.isReducedMotion(getContext())) {
+                particleView.burst(ParticleView.MODE_CELEBRATE, getWidth() * 0.5f, getHeight() * 0.42f);
+            }
             SoundFx.playCorrect(sfx);
         } else {
             if (!isReviewMode) missedQs.add(q);
@@ -1659,6 +1712,7 @@ final class MathPanel extends FrameLayout {
     }
 
     private void finalizeExamAndShowResult() {
+        SessionManager.clearSavedExam(getContext());
         earnedPoints = 0;
         c3Hit = c4Hit = c5Hit = 0;
         missedQs.clear();
@@ -1800,7 +1854,19 @@ final class MathPanel extends FrameLayout {
         for (int i = 0; i < scaledViews.size(); i++) {
             scaledViews.get(i).setTextSize(TypedValue.COMPLEX_UNIT_SP, scaledBaseSp.get(i) * scale);
         }
+        diagramView.setTextScale(scale);
+        explainDiagramView.setTextScale(scale);
         updateScaleButtons();
+    }
+
+    private void toggleReducedMotion() {
+        boolean next = !MathStore.isReducedMotion(getContext());
+        MathStore.setReducedMotion(getContext(), next);
+        notebookBackdrop.setAnimating(!next && (uiState == STATE_HOME || uiState == STATE_WELCOME));
+        welcomeMascot.setAnimating(!next && uiState == STATE_WELCOME);
+        quizMascot.setAnimating(!next && uiState == STATE_QUIZ);
+        resMascot.setAnimating(!next && uiState == STATE_RESULT);
+        refreshSettingsLabels();
     }
 
     private void updateScaleButtons() {
@@ -2002,6 +2068,12 @@ final class MathPanel extends FrameLayout {
     private void animateFocus(View v, boolean hasFocus) {
         float target = hasFocus ? 1.055f : 1.0f;
         v.animate().cancel();
+        if (MathStore.isReducedMotion(getContext())) {
+            v.setScaleX(target);
+            v.setScaleY(target);
+            v.setTranslationZ(hasFocus ? dp(10) : 0f);
+            return;
+        }
         v.animate()
                 .scaleX(target)
                 .scaleY(target)
@@ -2015,6 +2087,11 @@ final class MathPanel extends FrameLayout {
     private void transitionIn(View layer) {
         layer.animate().cancel();
         layer.setVisibility(View.VISIBLE);
+        if (MathStore.isReducedMotion(getContext())) {
+            layer.setAlpha(1f);
+            layer.setTranslationY(0f);
+            return;
+        }
         layer.setAlpha(0f);
         layer.setTranslationY(dp(14));
         layer.animate()
@@ -2026,6 +2103,7 @@ final class MathPanel extends FrameLayout {
     }
 
     private void animatePress(View v) {
+        if (MathStore.isReducedMotion(getContext())) return;
         v.animate().cancel();
         v.setScaleX(0.94f);
         v.setScaleY(0.94f);
@@ -2034,6 +2112,7 @@ final class MathPanel extends FrameLayout {
     }
 
     private void animateShake(View v) {
+        if (MathStore.isReducedMotion(getContext())) return;
         float dx = dp(7);
         android.animation.ObjectAnimator.ofFloat(v, "translationX", 0f, -dx, dx, -dx * 0.6f, dx * 0.6f, 0f)
                 .setDuration(320L).start();

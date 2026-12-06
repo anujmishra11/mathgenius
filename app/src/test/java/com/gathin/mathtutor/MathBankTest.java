@@ -134,4 +134,78 @@ public class MathBankTest {
         assertEquals(6, MathStore.DECORATION_EMOJIS.length);
         assertEquals(6, MathStore.DECORATION_NAMES.length);
     }
+
+    @Test
+    public void visualAnswerOraclesAreMathematicallyCorrect() {
+        int checked = 0;
+        String[] shapeNames = {"Circle", "Square", "Triangle", "Star", "Diamond"};
+        int[] symCounts = {2, 4, 1, 1, 0, 4};
+
+        for (MathQuestion q : MathBank.getAllQuestions()) {
+            String ans = q.choices[q.correctIdx];
+            switch (q.visualType) {
+                case MathQuestion.VIS_CUBES: {
+                    int sum = 0;
+                    for (int i = 0; i < 9; i++) sum += q.vArgs[i];
+                    assertEquals("Cube oracle failed for " + q.id, String.valueOf(sum), ans.replaceAll("[^0-9]", ""));
+                    checked++;
+                    break;
+                }
+                case MathQuestion.VIS_CLOCK: {
+                    int tot = q.vArgs[0] * 60 + q.vArgs[1] + q.vArgs[2];
+                    int hr = ((tot / 60 - 1) % 12 + 12) % 12 + 1;
+                    int mn = tot % 60;
+                    String expected = String.format(java.util.Locale.US, "%d:%02d", hr, mn);
+                    assertEquals("Clock oracle failed for " + q.id, expected, ans);
+                    checked++;
+                    break;
+                }
+                case MathQuestion.VIS_COINS: {
+                    int cents = q.vArgs[0] * 25 + q.vArgs[1] * 10 + q.vArgs[2] * 5 + q.vArgs[3];
+                    assertEquals("Coins oracle failed for " + q.id, cents + "¢", ans);
+                    checked++;
+                    break;
+                }
+                case MathQuestion.VIS_BALANCE: {
+                    int rem = Math.max(1, q.vArgs[0] - 1);
+                    int perCube = q.vArgs[2] / rem;
+                    assertEquals("Balance oracle failed for " + q.id, perCube + " g", ans);
+                    checked++;
+                    break;
+                }
+                case MathQuestion.VIS_NUMBER_LINE: {
+                    int expected = q.vArgs[0] + q.vArgs[3] * q.vArgs[1];
+                    assertEquals("NumberLine oracle failed for " + q.id, String.valueOf(expected), ans);
+                    checked++;
+                    break;
+                }
+                case MathQuestion.VIS_PATTERN: {
+                    int cyc = Math.max(1, q.vArgs[0]);
+                    java.util.regex.Matcher pm = java.util.regex.Pattern.compile("shape #(\\d+)").matcher(q.prompt);
+                    assertTrue(pm.find());
+                    int targetOneBased = Integer.parseInt(pm.group(1));
+                    int nextType = q.vArgs[1 + ((targetOneBased - 1) % cyc)];
+                    assertEquals("Pattern oracle failed for " + q.id, shapeNames[nextType], ans);
+                    checked++;
+                    break;
+                }
+                case MathQuestion.VIS_SYMMETRY: {
+                    int expected = symCounts[q.vArgs[0]];
+                    assertEquals("Symmetry oracle failed for " + q.id, String.valueOf(expected), ans);
+                    checked++;
+                    break;
+                }
+                case MathQuestion.VIS_FRACTION: {
+                    int tot = q.vArgs[0];
+                    int shaded = q.vArgs[1];
+                    String expected = q.prompt.toLowerCase(java.util.Locale.US).contains("not shaded")
+                            ? ((tot - shaded) + "/" + tot) : (shaded + "/" + tot);
+                    assertEquals("Fraction oracle failed for " + q.id, expected, ans);
+                    checked++;
+                    break;
+                }
+            }
+        }
+        assertTrue("Expected >150 visual oracle checks, ran " + checked, checked > 150);
+    }
 }
