@@ -35,6 +35,7 @@ final class MathPanel extends FrameLayout {
     private static final int STATE_HOME = 0;
     private static final int STATE_QUIZ = 1;
     private static final int STATE_RESULT = 2;
+    private static final int STATE_WELCOME = 3;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random rng = new Random();
@@ -45,10 +46,21 @@ final class MathPanel extends FrameLayout {
     private final List<TextView> scaledViews = new ArrayList<>();
     private final List<Integer> scaledBaseSp = new ArrayList<>();
 
+    // Welcome (TV Idle Hook) views
+    private LinearLayout welcomeLayer;
+    private MascotView welcomeMascot;
+    private TextView welcomeTitle;
+    private TextView welcomeStageText;
+    private TextView welcomeQuestList;
+    private TextView welcomeStartBtn;
+    private TextView welcomeMenusBtn;
+
     // Home views
     private NotebookBackdropView notebookBackdrop;
     private LinearLayout homeLayer;
+    private TextView homeDragonBtn;
     private TextView fruitBadge;
+    private TextView homeQuestBtn;
     private TextView homeGearBtn;
     private TextView examLbl;
     private final LinearLayout[] topicCards = new LinearLayout[6];
@@ -116,9 +128,17 @@ final class MathPanel extends FrameLayout {
     private TextView examBackBtn;
     private TextView examSubmitAnywayBtn;
 
+    private FrameLayout mysteryOverlay;
+    private TextView mysteryEmoji;
+    private TextView mysteryTitle;
+    private TextView mysteryDesc;
+    private TextView mysteryActionBtn;
+    private boolean mysteryOpened = false;
+
     // Session state
     private boolean isExamMode = false;
     private boolean isReviewMode = false;
+    private boolean isDailyAdventure = false;
     private int currentTopic = 0;
     private int currentExamIdx = -1; // 0..3 full, 4 sprint
     private List<MathQuestion> sessionQs = new ArrayList<>();
@@ -163,27 +183,35 @@ final class MathPanel extends FrameLayout {
         });
 
         notebookBackdrop = new NotebookBackdropView(context);
+        welcomeLayer = buildWelcomeLayer(context);
         homeLayer = buildHomeLayer(context);
         quizLayer = buildQuizLayer(context);
         resultLayer = buildResultLayer(context);
         settingsOverlay = buildSettingsOverlay(context);
         fruitOverlay = buildFruitOverlay(context);
         examReviewOverlay = buildExamReviewOverlay(context);
+        mysteryOverlay = buildMysteryOverlay(context);
 
         addView(notebookBackdrop, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addView(welcomeLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(homeLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(quizLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(resultLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(settingsOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(fruitOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(examReviewOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addView(mysteryOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
-        showHome();
+        showWelcome();
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+            if (mysteryOverlay.getVisibility() == View.VISIBLE) {
+                mysteryOverlay.setVisibility(View.GONE);
+                return true;
+            }
             if (settingsOverlay.getVisibility() == View.VISIBLE) {
                 closeSettings();
                 return true;
@@ -200,8 +228,74 @@ final class MathPanel extends FrameLayout {
                 showHome();
                 return true;
             }
+            if (uiState == STATE_HOME) {
+                showWelcome();
+                return true;
+            }
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    // -------------------------------------------------------------------------
+    // TV WELCOME / IDLE HOOK LAYER
+    // -------------------------------------------------------------------------
+    private LinearLayout buildWelcomeLayer(Context c) {
+        LinearLayout root = new LinearLayout(c);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(Gravity.CENTER);
+        root.setPadding(dp(48), dp(28), dp(48), dp(28));
+
+        LinearLayout card = new LinearLayout(c);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(34), dp(28), dp(34), dp(28));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xEE132A23);
+        bg.setCornerRadius(dp(22));
+        bg.setStroke(dp(2), 0x88FBBF24);
+        card.setBackground(bg);
+
+        welcomeMascot = new MascotView(c);
+        card.addView(welcomeMascot, new LinearLayout.LayoutParams(dp(200), dp(220)));
+        addSpacer(card, 24);
+
+        LinearLayout right = new LinearLayout(c);
+        right.setOrientation(LinearLayout.VERTICAL);
+
+        welcomeTitle = makeText(26, 0xFFFAF7F0, true);
+        welcomeTitle.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        right.addView(welcomeTitle);
+
+        welcomeStageText = makeText(14, 0xFF34D399, true);
+        welcomeStageText.setPadding(0, dp(4), 0, dp(12));
+        right.addView(welcomeStageText);
+
+        welcomeQuestList = makeText(14, 0xFFE2E8F0, false);
+        welcomeQuestList.setSingleLine(false);
+        welcomeQuestList.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable qbg = new GradientDrawable();
+        qbg.setColor(0x22FFFFFF);
+        qbg.setCornerRadius(dp(12));
+        qbg.setStroke(dp(1), 0x33FFFFFF);
+        welcomeQuestList.setBackground(qbg);
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        qlp.bottomMargin = dp(18);
+        right.addView(welcomeQuestList, qlp);
+
+        LinearLayout btns = new LinearLayout(c);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        welcomeStartBtn = makePrimaryPill("▶ Continue Adventure", v -> startDailyAdventure());
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        slp.rightMargin = dp(12);
+        btns.addView(welcomeStartBtn, slp);
+
+        welcomeMenusBtn = makePill("All Topics & Exams", v -> showHome());
+        btns.addView(welcomeMenusBtn);
+        right.addView(btns);
+
+        card.addView(right, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(card, new LinearLayout.LayoutParams(dp(780), LayoutParams.WRAP_CONTENT));
+        return root;
     }
 
     // -------------------------------------------------------------------------
@@ -236,8 +330,16 @@ final class MathPanel extends FrameLayout {
         top.addView(gradeBadge);
 
         addSpacer(top, 10);
+        homeDragonBtn = makePill("", v -> showWelcome());
+        top.addView(homeDragonBtn);
+
+        addSpacer(top, 8);
         fruitBadge = makePill("", v -> openFruitBook());
         top.addView(fruitBadge);
+
+        addSpacer(top, 8);
+        homeQuestBtn = makePrimaryPill("", v -> startDailyAdventure());
+        top.addView(homeQuestBtn);
 
         View flex = new View(c);
         top.addView(flex, new LinearLayout.LayoutParams(0, 1, 1f));
@@ -785,8 +887,11 @@ final class MathPanel extends FrameLayout {
         String streakBadge = streak >= 30 ? "🏆 " + streak + "-day Legendary Streak!"
                 : (streak >= 7 ? "🌟 " + streak + "-day Rare Streak!"
                 : (streak >= 3 ? "🔥 " + streak + "-day Streak!" : "📅 " + Math.max(1, streak) + "-day Streak"));
+        if (MathStore.wasStreakRescued(getContext())) {
+            streakBadge = "🐿️ Squirrel saved streak! (" + streak + "d)";
+        }
         fruitStreakText.setText(streakBadge);
-        fruitTreeView.bind(totalSolved);
+        fruitTreeView.bind(totalSolved, MathStore.getUnlockedDecorations(getContext()));
 
         fruitGridContainer.removeAllViews();
         Context c = getContext();
@@ -912,8 +1017,118 @@ final class MathPanel extends FrameLayout {
     }
 
     // -------------------------------------------------------------------------
+    // MYSTERY BOX OVERLAY
+    // -------------------------------------------------------------------------
+    private FrameLayout buildMysteryOverlay(Context c) {
+        FrameLayout scrim = new FrameLayout(c);
+        scrim.setBackgroundColor(0xCC07110E);
+        scrim.setVisibility(View.GONE);
+        scrim.setClickable(true);
+
+        LinearLayout panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        panel.setPadding(dp(34), dp(26), dp(34), dp(26));
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setColor(0xFF15322A);
+        pbg.setCornerRadius(dp(22));
+        pbg.setStroke(dp(2), 0xFFFBBF24);
+        panel.setBackground(pbg);
+
+        mysteryEmoji = makeText(48, Color.WHITE, true);
+        mysteryEmoji.setPadding(0, 0, 0, dp(8));
+        panel.addView(mysteryEmoji);
+
+        mysteryTitle = makeText(22, 0xFFFBBF24, true);
+        mysteryTitle.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        panel.addView(mysteryTitle);
+
+        mysteryDesc = makeText(15, 0xFFE2E8F0, false);
+        mysteryDesc.setGravity(Gravity.CENTER);
+        mysteryDesc.setSingleLine(false);
+        mysteryDesc.setPadding(0, dp(8), 0, dp(18));
+        panel.addView(mysteryDesc);
+
+        mysteryActionBtn = makePrimaryPill("✨ Open Mystery Box!", v -> onMysteryBoxClick());
+        panel.addView(mysteryActionBtn);
+
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(520), LayoutParams.WRAP_CONTENT);
+        flp.gravity = Gravity.CENTER;
+        scrim.addView(panel, flp);
+        return scrim;
+    }
+
+    private void showMysteryBoxPrompt() {
+        mysteryOpened = false;
+        mysteryEmoji.setText("🎁");
+        mysteryTitle.setText("Mystery Box Ready!");
+        mysteryDesc.setText("Draco found a surprise chest for your hard work!");
+        mysteryActionBtn.setText("✨ Open Box!");
+        mysteryOverlay.setVisibility(View.VISIBLE);
+        mysteryActionBtn.post(mysteryActionBtn::requestFocus);
+    }
+
+    private void onMysteryBoxClick() {
+        if (!mysteryOpened) {
+            mysteryOpened = true;
+            int deco = MathStore.unlockNextDecorationOrCoins(getContext(), rng);
+            if (deco >= 0) {
+                mysteryEmoji.setText(MathStore.DECORATION_EMOJIS[deco]);
+                mysteryTitle.setText("Unlocked: " + MathStore.DECORATION_NAMES[deco] + "!");
+                mysteryDesc.setText("Added to your Fruit Tree in My Fruit Book!");
+            } else {
+                mysteryEmoji.setText("🪙");
+                mysteryTitle.setText("+25 Bonus Coins!");
+                mysteryDesc.setText("Your Fruit Tree has all 6 decorations! Bonus coins added.");
+            }
+            mysteryActionBtn.setText("Awesome!");
+            if (MathStore.isTtsEnabled(getContext())) speak(mysteryTitle.getText().toString());
+        } else {
+            mysteryOverlay.setVisibility(View.GONE);
+            resHomeBtn.post(resHomeBtn::requestFocus);
+        }
+    }
+
+    // -------------------------------------------------------------------------
     // NAVIGATION & GAME FLOW
     // -------------------------------------------------------------------------
+    private void showWelcome() {
+        uiState = STATE_WELCOME;
+        handler.removeCallbacks(timerTick);
+        stopSpeaking();
+
+        notebookBackdrop.setVisibility(View.VISIBLE);
+        notebookBackdrop.setAnimating(true);
+        welcomeLayer.setVisibility(View.VISIBLE);
+        homeLayer.setVisibility(View.GONE);
+        quizLayer.setVisibility(View.GONE);
+        resultLayer.setVisibility(View.GONE);
+        settingsOverlay.setVisibility(View.GONE);
+        fruitOverlay.setVisibility(View.GONE);
+        examReviewOverlay.setVisibility(View.GONE);
+        mysteryOverlay.setVisibility(View.GONE);
+
+        int totalSolved = MathStore.getTotalSolvedCount(getContext());
+        int stage = MathStore.getDragonStage(totalSolved);
+        int nextTarget = MathStore.getNextDragonThreshold(totalSolved);
+        welcomeMascot.bind(totalSolved);
+        welcomeMascot.setAnimating(true);
+
+        welcomeTitle.setText("🐉 Draco wants help!");
+        String growthMsg = (stage >= 4)
+                ? "Stage: " + MathStore.DRAGON_STAGE_NAMES[stage] + " (Max!)"
+                : "Stage: " + MathStore.DRAGON_STAGE_NAMES[stage] + " · Grows at " + nextTarget + " Qs (" + totalSolved + " solved)";
+        welcomeStageText.setText(growthMsg);
+
+        int mask = MathStore.getDailyQuestMask(getContext());
+        String q1 = ((mask & 1) != 0 ? "✅" : "□") + " Solve Pattern Puzzles";
+        String q2 = ((mask & 2) != 0 ? "✅" : "□") + " Explore Geometry & Logic";
+        String q3 = ((mask & 4) != 0 ? "✅" : "□") + " Finish Today's 5-Q Dragon Quest";
+        welcomeQuestList.setText("TODAY'S QUEST (" + MathStore.countDailyQuestsDone(getContext()) + "/3)\n" + q1 + "\n" + q2 + "\n" + q3);
+
+        welcomeStartBtn.post(welcomeStartBtn::requestFocus);
+    }
+
     private void showHome() {
         uiState = STATE_HOME;
         handler.removeCallbacks(timerTick);
@@ -921,16 +1136,22 @@ final class MathPanel extends FrameLayout {
 
         notebookBackdrop.setVisibility(View.VISIBLE);
         notebookBackdrop.setAnimating(true);
+        welcomeMascot.setAnimating(false);
+        welcomeLayer.setVisibility(View.GONE);
         homeLayer.setVisibility(View.VISIBLE);
         quizLayer.setVisibility(View.GONE);
         resultLayer.setVisibility(View.GONE);
         settingsOverlay.setVisibility(View.GONE);
         fruitOverlay.setVisibility(View.GONE);
         examReviewOverlay.setVisibility(View.GONE);
+        mysteryOverlay.setVisibility(View.GONE);
 
         int totalSolved = MathStore.getTotalSolvedCount(getContext());
         int fruits = FruitCatalog.countUnlocked(totalSolved);
+        int stage = MathStore.getDragonStage(totalSolved);
+        homeDragonBtn.setText("🐉 " + MathStore.DRAGON_STAGE_NAMES[stage]);
         fruitBadge.setText("🌳 " + fruits + "/" + FruitCatalog.MAX_FRUITS + " Fruits");
+        homeQuestBtn.setText("🌟 Quest " + MathStore.countDailyQuestsDone(getContext()) + "/3");
         updateExamLabel();
         lockNoticeBanner.setVisibility(View.GONE);
 
@@ -983,8 +1204,26 @@ final class MathPanel extends FrameLayout {
     private void startPractice(int topic) {
         isExamMode = false;
         isReviewMode = false;
+        isDailyAdventure = false;
         currentTopic = topic;
         sessionQs = MathBank.buildPracticeSet(topic, MathStore.getSeenIds(getContext()), 10, rng);
+        beginSession();
+    }
+
+    private void startDailyAdventure() {
+        isExamMode = false;
+        isReviewMode = false;
+        isDailyAdventure = true;
+        currentTopic = MathStore.TOPIC_PATTERNS;
+        List<MathQuestion> picked = new ArrayList<>(5);
+        int[] topics = {MathStore.TOPIC_PATTERNS, MathStore.TOPIC_GEOMETRY, MathStore.TOPIC_NUMBERS,
+                MathStore.TOPIC_LOGIC, MathStore.TOPIC_MEASURE};
+        java.util.Set<String> seen = MathStore.getSeenIds(getContext());
+        for (int t : topics) {
+            List<MathQuestion> one = MathBank.buildPracticeSet(t, seen, 1, rng);
+            if (!one.isEmpty()) picked.add(one.get(0));
+        }
+        sessionQs = picked;
         beginSession();
     }
 
@@ -1046,6 +1285,8 @@ final class MathPanel extends FrameLayout {
 
         notebookBackdrop.setAnimating(false);
         notebookBackdrop.setVisibility(View.GONE);
+        welcomeMascot.setAnimating(false);
+        welcomeLayer.setVisibility(View.GONE);
         homeLayer.setVisibility(View.GONE);
         quizLayer.setVisibility(View.VISIBLE);
         resultLayer.setVisibility(View.GONE);
@@ -1057,11 +1298,16 @@ final class MathPanel extends FrameLayout {
         answeredCurrent = false;
 
         String prefix = isReviewMode ? "Retry Missed · "
+                : (isDailyAdventure ? "🐉 Daily Adventure · "
                 : (isExamMode ? (currentExamIdx == 4 ? "Quick Sprint · " : "Exam " + (currentExamIdx + 1) + " · ")
-                : MathStore.TOPIC_ICONS[currentTopic] + " ");
+                : MathStore.TOPIC_ICONS[currentTopic] + " "));
         quizHeaderInfo.setText(prefix + "Q " + (qIdx + 1) + " / " + sessionQs.size());
 
-        quizPointsBadge.setText(q.points + " pts");
+        if (isExamMode) {
+            quizPointsBadge.setText(q.points + " pts");
+        } else {
+            quizPointsBadge.setText(q.points == 3 ? "🟢 Explorer" : (q.points == 4 ? "🟡 Adventure" : "🟠 Master Quest"));
+        }
         GradientDrawable pbg = new GradientDrawable();
         pbg.setCornerRadius(dp(10));
         pbg.setColor(q.points == 3 ? 0xFF34D399 : (q.points == 4 ? 0xFF38BDF8 : 0xFFF59E0B));
@@ -1136,7 +1382,7 @@ final class MathPanel extends FrameLayout {
 
     private void showHint(int level) {
         MathQuestion q = sessionQs.get(qIdx);
-        String text = (level == 1) ? ("💡 Hint 1: " + q.hint1) : ("🔍 Hint 2: " + q.hint2);
+        String text = (level == 1) ? ("🐉 Draco's Hint: " + q.hint1) : ("🔍 Draco's Visual Guide: " + q.hint2);
         hintBox.setText(text);
         hintBox.setVisibility(View.VISIBLE);
         if (level == 2) {
@@ -1176,6 +1422,10 @@ final class MathPanel extends FrameLayout {
         if (!isReviewMode) {
             MathStore.markSeen(getContext(), q.id);
             MathStore.recordDailyActivity(getContext());
+            if (q.topic == MathStore.TOPIC_PATTERNS) MathStore.markDailyQuestDone(getContext(), 0);
+            if (q.topic == MathStore.TOPIC_GEOMETRY || q.topic == MathStore.TOPIC_LOGIC) {
+                MathStore.markDailyQuestDone(getContext(), 1);
+            }
         }
 
         boolean correct = (idx == q.correctIdx);
@@ -1194,8 +1444,10 @@ final class MathPanel extends FrameLayout {
             else styleChoice(choiceBtns[i], 0, false);
         }
 
-        explainTitle.setText(correct ? "✓ Correct! (+" + q.points + " pts)" : "✕ Not quite — Correct: " + (char) ('A' + q.correctIdx));
-        explainTitle.setTextColor(correct ? 0xFF065F46 : 0xFFB91C1C);
+        explainTitle.setText(correct
+                ? "✓ Awesome! (+" + q.points + " pts)"
+                : "🌟 Great Thinking! You were very close — Answer: " + (char) ('A' + q.correctIdx));
+        explainTitle.setTextColor(correct ? 0xFF065F46 : 0xFFB45309);
         explainDiagramView.bindExplain(q);
         explainBody.setText("Step-by-step: " + q.explanation);
         explainCard.setVisibility(View.VISIBLE);
@@ -1305,13 +1557,20 @@ final class MathPanel extends FrameLayout {
         }
 
         resAgainBtn.setVisibility(View.VISIBLE);
-        resTitle.setText(isExamMode ? (currentExamIdx == 4 ? "Quick Sprint Complete!" : "Mock Exam Complete!") : "Practice Complete!");
+        resTitle.setText(isDailyAdventure ? "🐉 Daily Adventure Complete!"
+                : (isExamMode ? (currentExamIdx == 4 ? "Quick Sprint Complete!" : "Mock Exam Complete!") : "Practice Complete!"));
         resScore.setText(earnedPoints + " / " + maxPoints + " pts");
+
+        if (isDailyAdventure) {
+            MathStore.markDailyQuestDone(getContext(), 2);
+        }
 
         int totalSolved = MathStore.getTotalSolvedCount(getContext());
         int oldFruits = FruitCatalog.countUnlocked(sessionStartSolved);
         int newFruits = FruitCatalog.countUnlocked(totalSolved);
         int rem = FruitCatalog.remainingForNext(totalSolved);
+
+        boolean earnMysteryBox = isDailyAdventure || isExamMode || (newFruits > oldFruits);
 
         if (!isExamMode && newFruits > oldFruits) {
             FruitCatalog.Fruit unlocked = FruitCatalog.FRUITS[newFruits - 1];
@@ -1327,15 +1586,19 @@ final class MathPanel extends FrameLayout {
         }
 
         resBreakdown.setText(
-                "3-pt: " + c3Hit + "/" + c3Tot
-                        + "   ·   4-pt: " + c4Hit + "/" + c4Tot
-                        + "   ·   5-pt: " + c5Hit + "/" + c5Tot
+                "Explorer: " + c3Hit + "/" + c3Tot
+                        + "   ·   Adventure: " + c4Hit + "/" + c4Tot
+                        + "   ·   Master: " + c5Hit + "/" + c5Tot
                         + "\nMissed: " + missedQs.size() + " question" + (missedQs.size() == 1 ? "" : "s")
         );
 
         resReviewBtn.setVisibility(missedQs.isEmpty() ? View.GONE : View.VISIBLE);
         View focusTarget = missedQs.isEmpty() ? resAgainBtn : resReviewBtn;
         focusTarget.post(focusTarget::requestFocus);
+
+        if (earnMysteryBox) {
+            showMysteryBoxPrompt();
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -1443,6 +1706,7 @@ final class MathPanel extends FrameLayout {
     void releaseResources() {
         handler.removeCallbacksAndMessages(null);
         notebookBackdrop.setAnimating(false);
+        welcomeMascot.setAnimating(false);
         if (tts != null) {
             tts.stop();
             tts.shutdown();

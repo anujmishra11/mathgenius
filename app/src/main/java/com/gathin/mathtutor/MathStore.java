@@ -112,11 +112,33 @@ final class MathStore {
         long last = prefs(c).getLong("last_active_day", -1L);
         int streak = prefs(c).getInt("streak_days", 0);
         if (last == today) return;
-        int next = (last == today - 1) ? streak + 1 : 1;
+        long gap = today - last;
+        long week = today / 7L;
+        long lastRescueWeek = prefs(c).getLong("last_rescue_week", -1L);
+        boolean rescued = false;
+        int next;
+        if (last < 0) {
+            next = 1;
+        } else if (gap == 1) {
+            next = streak + 1;
+        } else if (gap <= 3 && week != lastRescueWeek && streak > 0) {
+            // Squirrel Friend 1 free streak save per week
+            next = streak + 1;
+            rescued = true;
+            lastRescueWeek = week;
+        } else {
+            next = 1;
+        }
         prefs(c).edit()
                 .putLong("last_active_day", today)
                 .putInt("streak_days", next)
+                .putLong("last_rescue_week", lastRescueWeek)
+                .putBoolean("streak_rescued_recently", rescued)
                 .apply();
+    }
+
+    static boolean wasStreakRescued(Context c) {
+        return prefs(c).getBoolean("streak_rescued_recently", false);
     }
 
     static final String[] VOICE_LABELS = {
@@ -257,5 +279,80 @@ final class MathStore {
             seen.add(q.id);
         }
         prefs(c).edit().putStringSet("sprint_seen_ids", seen).apply();
+    }
+
+    // -------------------------------------------------------------------------
+    // MASCOT (DRACO THE BABY DRAGON), DAILY ADVENTURE & MYSTERY BOX REWARDS
+    // -------------------------------------------------------------------------
+    static final String[] DRAGON_STAGE_NAMES = {
+            "Mystery Dragon Egg",
+            "Tiny Hatchling",
+            "Winged Explorer",
+            "Sky Flyer",
+            "Golden Math Dragon"
+    };
+
+    static final int[] DRAGON_STAGE_THRESHOLDS = {0, 15, 50, 120, 220};
+
+    static int getDragonStage(int totalSolved) {
+        int stage = 0;
+        for (int i = 0; i < DRAGON_STAGE_THRESHOLDS.length; i++) {
+            if (totalSolved >= DRAGON_STAGE_THRESHOLDS[i]) stage = i;
+        }
+        return stage;
+    }
+
+    static int getNextDragonThreshold(int totalSolved) {
+        for (int t : DRAGON_STAGE_THRESHOLDS) {
+            if (totalSolved < t) return t;
+        }
+        return 220;
+    }
+
+    static final String[] DECORATION_EMOJIS = {"🦜", "🏮", "🌈", "🦉", "🦋", "⭐"};
+    static final String[] DECORATION_NAMES = {
+            "Parrot Friend", "Golden Lantern", "Rainbow Arch",
+            "Wise Owl", "Flutter Butterflies", "Star Tree Topper"
+    };
+
+    static Set<String> getUnlockedDecorations(Context c) {
+        return new HashSet<>(prefs(c).getStringSet("tree_decorations", Collections.emptySet()));
+    }
+
+    static int unlockNextDecorationOrCoins(Context c, java.util.Random rng) {
+        Set<String> owned = getUnlockedDecorations(c);
+        List<Integer> locked = new java.util.ArrayList<>();
+        for (int i = 0; i < DECORATION_NAMES.length; i++) {
+            if (!owned.contains(String.valueOf(i))) locked.add(i);
+        }
+        if (!locked.isEmpty()) {
+            int pick = locked.get(rng.nextInt(locked.size()));
+            owned.add(String.valueOf(pick));
+            prefs(c).edit().putStringSet("tree_decorations", owned).apply();
+            return pick; // decoration index 0..5
+        }
+        addCoins(c, 25);
+        return -1; // all decorations owned -> +25 bonus coins
+    }
+
+    static int getDailyQuestMask(Context c) {
+        long today = System.currentTimeMillis() / 86_400_000L;
+        long savedDay = prefs(c).getLong("daily_quest_day", -1L);
+        if (savedDay != today) return 0;
+        return prefs(c).getInt("daily_quest_mask", 0);
+    }
+
+    static void markDailyQuestDone(Context c, int questBit) {
+        long today = System.currentTimeMillis() / 86_400_000L;
+        int mask = getDailyQuestMask(c) | (1 << questBit);
+        prefs(c).edit()
+                .putLong("daily_quest_day", today)
+                .putInt("daily_quest_mask", mask)
+                .apply();
+    }
+
+    static int countDailyQuestsDone(Context c) {
+        int m = getDailyQuestMask(c);
+        return Integer.bitCount(m & 0b111);
     }
 }

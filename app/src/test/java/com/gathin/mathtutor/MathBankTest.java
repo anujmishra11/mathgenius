@@ -121,4 +121,17 @@ public class MathBankTest {
         assertTrue(cfg.recommendAttemptAll);
         assertEquals(60, cfg.defaultExamMinutes);
     }
+
+    @Test
+    public void dragonMascotGrowthStagesAndDecorations() {
+        assertEquals(0, MathStore.getDragonStage(0));
+        assertEquals(1, MathStore.getDragonStage(15));
+        assertEquals(2, MathStore.getDragonStage(50));
+        assertEquals(3, MathStore.getDragonStage(120));
+        assertEquals(4, MathStore.getDragonStage(220));
+        assertEquals(15, MathStore.getNextDragonThreshold(10));
+        assertEquals(50, MathStore.getNextDragonThreshold(18));
+        assertEquals(6, MathStore.DECORATION_EMOJIS.length);
+        assertEquals(6, MathStore.DECORATION_NAMES.length);
+    }
 }

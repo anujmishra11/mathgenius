@@ -15,6 +15,7 @@ final class FruitTreeView extends View {
 
     private int unlockedCount = 0;
     private int totalSolved = 0;
+    private java.util.Set<String> decorations = java.util.Collections.emptySet();
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -36,9 +37,10 @@ final class FruitTreeView extends View {
         textPaint.setTextAlign(Paint.Align.CENTER);
     }
 
-    void bind(int totalSolved) {
+    void bind(int totalSolved, java.util.Set<String> decorations) {
         this.totalSolved = Math.max(0, totalSolved);
         this.unlockedCount = FruitCatalog.countUnlocked(this.totalSolved);
+        this.decorations = decorations != null ? decorations : java.util.Collections.emptySet();
         invalidate();
     }
 
@@ -100,6 +102,22 @@ final class FruitTreeView extends View {
             textPaint.setColor(Color.WHITE);
             textPaint.setTextSize(12f * d);
             canvas.drawText(f.emoji, fx, fy + 4.5f * d, textPaint);
+        }
+
+        // Draw unlocked Mystery Box decorations on & around the tree
+        float[][] decoSpots = {
+                {cx - w * 0.30f, groundY - 22f * d}, // Parrot
+                {cx + w * 0.30f, trunkTop + 6f * d},  // Lantern
+                {cx, h * 0.07f},                      // Rainbow
+                {cx - w * 0.24f, trunkTop - 28f * d}, // Owl
+                {cx + w * 0.28f, h * 0.25f},          // Butterflies
+                {cx, trunkTop - canopyR * 1.15f}      // Star Topper
+        };
+        for (int i = 0; i < MathStore.DECORATION_EMOJIS.length; i++) {
+            if (decorations.contains(String.valueOf(i))) {
+                textPaint.setTextSize(16f * d);
+                canvas.drawText(MathStore.DECORATION_EMOJIS[i], decoSpots[i][0], decoSpots[i][1], textPaint);
+            }
         }
 
         // Caption below tree
