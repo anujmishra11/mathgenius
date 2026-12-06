@@ -69,6 +69,18 @@ final class FruitTreeView extends View {
         float groundY = h * 0.88f;
         float growth = Math.min(1f, 0.35f + (totalSolved / 250f) * 0.65f);
 
+        // Soft sky glow + warm sun + cloud inside garden frame
+        paint.setColor(0x1A38BDF8);
+        canvas.drawRoundRect(2f * d, 2f * d, w - 2f * d, groundY, 12f * d, 12f * d, paint);
+        paint.setColor(0x33FDE047);
+        canvas.drawCircle(w * 0.84f, h * 0.16f, 18f * d, paint);
+        paint.setColor(0xFFFBBF24);
+        canvas.drawCircle(w * 0.84f, h * 0.16f, 10f * d, paint);
+        paint.setColor(0x24FFFFFF);
+        canvas.drawCircle(w * 0.18f, h * 0.18f, 12f * d, paint);
+        canvas.drawCircle(w * 0.24f, h * 0.16f, 14f * d, paint);
+        canvas.drawCircle(w * 0.30f, h * 0.18f, 11f * d, paint);
+
         // Ground mound
         paint.setColor(0xFF14532D);
         canvas.drawOval(cx - w * 0.38f, groundY - 10f * d, cx + w * 0.38f, groundY + 18f * d, paint);

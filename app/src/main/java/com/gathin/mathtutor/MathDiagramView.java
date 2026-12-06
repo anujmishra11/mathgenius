@@ -21,6 +21,9 @@ import java.util.regex.Pattern;
  */
 final class MathDiagramView extends View {
 
+    private static final Pattern EQ_PATTERN =
+            Pattern.compile("(\\d+)\\s*([+\\-×x*÷/])\\s*(\\d+)\\s*=\\s*(\\d+)");
+
     private int visualType = MathQuestion.VIS_NONE;
     private int[] args = new int[0];
     private boolean showVisualHint = false;
@@ -77,6 +80,17 @@ final class MathDiagramView extends View {
         float h = getHeight();
         if (w <= 0 || h <= 0) return;
         float d = getResources().getDisplayMetrics().density;
+
+        // Subtle blueprint graph-paper grid
+        strokePaint.setColor(0x1494E2CD);
+        strokePaint.setStrokeWidth(1f);
+        float gStep = 22f * d;
+        for (float gx = gStep; gx < w; gx += gStep) {
+            canvas.drawLine(gx, 0, gx, h, strokePaint);
+        }
+        for (float gy = gStep; gy < h; gy += gStep) {
+            canvas.drawLine(0, gy, w, gy, strokePaint);
+        }
 
         if (explainMode) {
             drawExplain(canvas, w, h, d);
@@ -792,7 +806,7 @@ final class MathDiagramView extends View {
 
     private void drawExplainTextVisual(Canvas canvas, float w, float h, float d) {
         // Parse arithmetic like "14 + 8 = 22" or step clauses into visual blocks
-        Matcher m = Pattern.compile("(\\d+)\\s*([+\\-×x*÷/])\\s*(\\d+)\\s*=\\s*(\\d+)").matcher(explainSource);
+        Matcher m = EQ_PATTERN.matcher(explainSource);
         if (m.find()) {
             String a = m.group(1);
             String op = m.group(2);

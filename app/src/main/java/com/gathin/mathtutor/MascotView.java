@@ -46,6 +46,14 @@ final class MascotView extends View {
 
     void setMood(int mood) {
         this.mood = mood;
+        if (mood == MOOD_CELEBRATE) {
+            animate().cancel();
+            setScaleX(0.88f);
+            setScaleY(0.88f);
+            animate().scaleX(1.16f).scaleY(1.16f).setDuration(200L)
+                    .withEndAction(() -> animate().scaleX(1f).scaleY(1f).setDuration(180L).start())
+                    .start();
+        }
         invalidate();
     }
 

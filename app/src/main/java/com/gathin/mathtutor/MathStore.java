@@ -91,6 +91,14 @@ final class MathStore {
         prefs(c).edit().putBoolean("tts_enabled", enabled).apply();
     }
 
+    static boolean isSfxEnabled(Context c) {
+        return prefs(c).getBoolean("sfx_enabled", true);
+    }
+
+    static void setSfxEnabled(Context c, boolean enabled) {
+        prefs(c).edit().putBoolean("sfx_enabled", enabled).apply();
+    }
+
     static boolean isShowExamConditions(Context c) {
         return prefs(c).getBoolean("show_exam_conditions", false);
     }

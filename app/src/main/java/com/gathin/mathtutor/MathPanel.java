@@ -113,6 +113,7 @@ final class MathPanel extends FrameLayout {
     // Overlays: Settings Modal, Fruit Book Modal, Pre-Submit Skip Review Modal
     private FrameLayout settingsOverlay;
     private TextView setTtsBtn;
+    private TextView setSfxBtn;
     private TextView setVoiceStyleBtn;
     private TextView setExamTimeBtn;
     private TextView setDecBtn;
@@ -569,12 +570,12 @@ final class MathPanel extends FrameLayout {
         rblp.rightMargin = dp(10);
         hintRow.addView(readAgainBtn, rblp);
 
-        hint1Btn = makePill("💡 Hint 1 (Concept)", v -> showHint(1));
+        hint1Btn = makePill("💬 Ask Draco", v -> showHint(1));
         LinearLayout.LayoutParams h1lp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         h1lp.rightMargin = dp(10);
         hintRow.addView(hint1Btn, h1lp);
 
-        hint2Btn = makePill("🔍 Hint 2 (Visual Guide)", v -> showHint(2));
+        hint2Btn = makePill("🔍 Draco's Map", v -> showHint(2));
         hintRow.addView(hint2Btn);
 
         skipBtn = makePill("⏭ Skip", v -> skipCurrentQuestion());
@@ -791,6 +792,9 @@ final class MathPanel extends FrameLayout {
         setTtsBtn = makePill("", v -> toggleTts());
         addSettingRow(panel, "Voice Read-Aloud", setTtsBtn);
 
+        setSfxBtn = makePill("", v -> toggleSfx());
+        addSettingRow(panel, "Game Sound Chimes", setSfxBtn);
+
         setVoiceStyleBtn = makePill("", v -> cycleVoicePreset());
         addSettingRow(panel, "Voice Tone / Style", setVoiceStyleBtn);
 
@@ -864,6 +868,7 @@ final class MathPanel extends FrameLayout {
     private void refreshSettingsLabels() {
         boolean on = MathStore.isTtsEnabled(getContext());
         setTtsBtn.setText(on ? "🔊 Voice: ON" : "🔇 Voice: OFF");
+        setSfxBtn.setText(MathStore.isSfxEnabled(getContext()) ? "🔔 Chimes: ON" : "🔕 Chimes: OFF");
         setVoiceStyleBtn.setText("🎙 " + MathStore.VOICE_LABELS[MathStore.getVoicePreset(getContext())] + " ▾");
         setExamTimeBtn.setText("⏱ " + MathStore.getExamDurationMin(getContext()) + " min ▾");
         setConditionsBtn.setText(MathStore.isShowExamConditions(getContext()) ? "👁 Shown" : "🙈 Hidden");
@@ -1123,16 +1128,34 @@ final class MathPanel extends FrameLayout {
     private void showMysteryBoxPrompt() {
         mysteryOpened = false;
         mysteryEmoji.setText("🎁");
+        mysteryEmoji.setScaleX(1f);
+        mysteryEmoji.setScaleY(1f);
         mysteryTitle.setText("Mystery Box Ready!");
         mysteryDesc.setText("Draco found a surprise chest for your hard work!");
         mysteryActionBtn.setText("✨ Open Box!");
         mysteryOverlay.setVisibility(View.VISIBLE);
+        android.animation.ObjectAnimator wobble = android.animation.ObjectAnimator.ofFloat(
+                mysteryEmoji, "rotation", -10f, 10f);
+        wobble.setDuration(260L);
+        wobble.setRepeatCount(4);
+        wobble.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        wobble.start();
         mysteryActionBtn.post(mysteryActionBtn::requestFocus);
     }
 
     private void onMysteryBoxClick() {
         if (!mysteryOpened) {
             mysteryOpened = true;
+            mysteryEmoji.setRotation(0f);
+            mysteryEmoji.setScaleX(0.35f);
+            mysteryEmoji.setScaleY(0.35f);
+            mysteryEmoji.animate().scaleX(1.2f).scaleY(1.2f).setDuration(240L)
+                    .setInterpolator(new android.view.animation.OvershootInterpolator(2f))
+                    .withEndAction(() -> mysteryEmoji.animate().scaleX(1f).scaleY(1f).setDuration(140L).start())
+                    .start();
+            particleView.burst(ParticleView.MODE_CELEBRATE, getWidth() * 0.5f, getHeight() * 0.42f);
+            SoundFx.playUnlock(MathStore.isSfxEnabled(getContext()));
+
             int deco = MathStore.unlockNextDecorationOrCoins(getContext(), rng);
             if (deco >= 0) {
                 mysteryEmoji.setText(MathStore.DECORATION_EMOJIS[deco]);
@@ -1161,7 +1184,7 @@ final class MathPanel extends FrameLayout {
 
         notebookBackdrop.setVisibility(View.VISIBLE);
         notebookBackdrop.setAnimating(true);
-        welcomeLayer.setVisibility(View.VISIBLE);
+        transitionIn(welcomeLayer);
         homeLayer.setVisibility(View.GONE);
         quizLayer.setVisibility(View.GONE);
         resultLayer.setVisibility(View.GONE);
@@ -1200,7 +1223,7 @@ final class MathPanel extends FrameLayout {
         notebookBackdrop.setAnimating(true);
         welcomeMascot.setAnimating(false);
         welcomeLayer.setVisibility(View.GONE);
-        homeLayer.setVisibility(View.VISIBLE);
+        transitionIn(homeLayer);
         quizLayer.setVisibility(View.GONE);
         resultLayer.setVisibility(View.GONE);
         settingsOverlay.setVisibility(View.GONE);
@@ -1351,7 +1374,7 @@ final class MathPanel extends FrameLayout {
         welcomeMascot.setAnimating(false);
         welcomeLayer.setVisibility(View.GONE);
         homeLayer.setVisibility(View.GONE);
-        quizLayer.setVisibility(View.VISIBLE);
+        transitionIn(quizLayer);
         resultLayer.setVisibility(View.GONE);
         renderQuestion();
     }
@@ -1496,6 +1519,7 @@ final class MathPanel extends FrameLayout {
         }
 
         animatePress(choiceBtns[idx]);
+        boolean sfx = MathStore.isSfxEnabled(getContext());
         boolean correct = (idx == q.correctIdx);
         if (correct) {
             earnedPoints += q.points;
@@ -1504,10 +1528,12 @@ final class MathPanel extends FrameLayout {
             else c5Hit++;
             quizMascot.setMood(MascotView.MOOD_CELEBRATE);
             particleView.burst(ParticleView.MODE_CELEBRATE, getWidth() * 0.5f, getHeight() * 0.42f);
+            SoundFx.playCorrect(sfx);
         } else {
             if (!isReviewMode) missedQs.add(q);
             quizMascot.setMood(MascotView.MOOD_ENCOURAGE);
             animateShake(choiceBtns[idx]);
+            SoundFx.playEncourage(sfx);
         }
 
         for (int i = 0; i < 5; i++) {
@@ -1525,6 +1551,9 @@ final class MathPanel extends FrameLayout {
         explainDiagramView.bindExplain(q);
         explainBody.setText("Step-by-step: " + q.explanation);
         explainCard.setVisibility(View.VISIBLE);
+        explainCard.setAlpha(0f);
+        explainCard.setTranslationY(dp(12));
+        explainCard.animate().alpha(1f).translationY(0f).setDuration(180L).start();
         nextBtn.post(nextBtn::requestFocus);
 
         if (MathStore.isTtsEnabled(getContext())) {
@@ -1616,7 +1645,7 @@ final class MathPanel extends FrameLayout {
 
         homeLayer.setVisibility(View.GONE);
         quizLayer.setVisibility(View.GONE);
-        resultLayer.setVisibility(View.VISIBLE);
+        transitionIn(resultLayer);
 
         if (isReviewMode) {
             int fixed = c3Hit + c4Hit + c5Hit;
@@ -1651,8 +1680,10 @@ final class MathPanel extends FrameLayout {
         if (!isExamMode && newFruits > oldFruits) {
             resFruitTree.animateNewestFruit();
             particleView.burst(ParticleView.MODE_FRUIT, getWidth() * 0.5f, getHeight() * 0.35f);
+            SoundFx.playUnlock(MathStore.isSfxEnabled(getContext()));
         } else if (isExamMode || isDailyAdventure) {
             particleView.burst(ParticleView.MODE_MATH, getWidth() * 0.5f, getHeight() * 0.35f);
+            SoundFx.playCorrect(MathStore.isSfxEnabled(getContext()));
         }
 
         boolean earnMysteryBox = isDailyAdventure || isExamMode || (newFruits > oldFruits);
@@ -1771,6 +1802,13 @@ final class MathPanel extends FrameLayout {
         refreshSettingsLabels();
     }
 
+    private void toggleSfx() {
+        boolean next = !MathStore.isSfxEnabled(getContext());
+        MathStore.setSfxEnabled(getContext(), next);
+        if (next) SoundFx.playClick(true);
+        refreshSettingsLabels();
+    }
+
     private void updateTimerLabel() {
         int m = Math.max(0, remainingSec) / 60;
         int s = Math.max(0, remainingSec) % 60;
@@ -1871,12 +1909,14 @@ final class MathPanel extends FrameLayout {
 
     private void styleTopicCard(LinearLayout card, int topic, boolean focused) {
         int accent = MathStore.TOPIC_ACCENTS[topic];
+        int topTint = focused ? ((accent & 0x00FFFFFF) | 0x44000000) : ((accent & 0x00FFFFFF) | 0x26000000);
+        int botTint = focused ? 0xFF193E34 : 0xE6122B24;
         GradientDrawable d = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                focused ? new int[]{0xFF25594B, 0xFF193E34} : new int[]{0xE61B3E35, 0xE6122B24}
+                new int[]{topTint, botTint}
         );
         d.setCornerRadius(dp(18));
-        d.setStroke(dp(focused ? 3 : 1), focused ? 0xFFFBBF24 : (accent & 0x88FFFFFF));
+        d.setStroke(dp(focused ? 3 : 1), focused ? 0xFFFBBF24 : (accent & 0x99FFFFFF));
         card.setBackground(d);
     }
 
@@ -1907,15 +1947,28 @@ final class MathPanel extends FrameLayout {
     }
 
     private void animateFocus(View v, boolean hasFocus) {
-        float target = hasFocus ? 1.08f : 1.0f;
+        float target = hasFocus ? 1.09f : 1.0f;
         v.animate().cancel();
         v.animate()
                 .scaleX(target)
                 .scaleY(target)
-                .translationZ(hasFocus ? dp(8) : 0f)
+                .translationZ(hasFocus ? dp(10) : 0f)
                 .setDuration(130L)
                 .setInterpolator(hasFocus ? new android.view.animation.OvershootInterpolator(1.6f)
                         : new android.view.animation.DecelerateInterpolator())
+                .start();
+    }
+
+    private void transitionIn(View layer) {
+        layer.animate().cancel();
+        layer.setVisibility(View.VISIBLE);
+        layer.setAlpha(0f);
+        layer.setTranslationY(dp(14));
+        layer.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(180L)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
                 .start();
     }
 
