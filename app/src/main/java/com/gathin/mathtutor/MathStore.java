@@ -90,6 +90,23 @@ final class MathStore {
         prefs(c).edit().putBoolean("tts_enabled", enabled).apply();
     }
 
+    static final String[] VOICE_LABELS = {
+            "Voice 1: Calm",
+            "Voice 2: Warm UK",
+            "Voice 3: Kid",
+            "Voice 4: Deep"
+    };
+
+    static int getVoicePreset(Context c) {
+        int v = prefs(c).getInt("voice_preset", 0);
+        return Math.max(0, Math.min(VOICE_LABELS.length - 1, v));
+    }
+
+    static void setVoicePreset(Context c, int preset) {
+        int clamped = Math.max(0, Math.min(VOICE_LABELS.length - 1, preset));
+        prefs(c).edit().putInt("voice_preset", clamped).apply();
+    }
+
     static int getCoins(Context c) {
         return prefs(c).getInt("coins", 0);
     }

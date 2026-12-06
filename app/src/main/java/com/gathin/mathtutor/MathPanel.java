@@ -46,6 +46,7 @@ final class MathPanel extends FrameLayout {
     private LinearLayout homeLayer;
     private TextView coinsBadge;
     private TextView examTimeBtn;
+    private TextView homeVoiceStyleBtn;
     private TextView homeTtsBtn;
     private TextView homeDecBtn;
     private TextView homeIncBtn;
@@ -58,12 +59,14 @@ final class MathPanel extends FrameLayout {
     private TextView quizHeaderInfo;
     private TextView quizPointsBadge;
     private TextView quizTimerText;
+    private TextView quizVoiceStyleBtn;
     private TextView quizTtsBtn;
     private TextView quizDecBtn;
     private TextView quizIncBtn;
     private TextView quizExitBtn;
     private MathDiagramView diagramView;
     private TextView promptView;
+    private TextView readAgainBtn;
     private TextView hint1Btn;
     private TextView hint2Btn;
     private TextView hintBox;
@@ -121,8 +124,8 @@ final class MathPanel extends FrameLayout {
 
         tts = new TextToSpeech(context.getApplicationContext(), status -> {
             if (status == TextToSpeech.SUCCESS) {
-                tts.setLanguage(Locale.US);
                 ttsReady = true;
+                applyVoicePreset();
             }
         });
 
@@ -163,7 +166,7 @@ final class MathPanel extends FrameLayout {
         top.setPadding(0, 0, 0, dp(16));
 
         TextView brand = makeText(24, Color.WHITE, true);
-        brand.setText("🦘 Math Tutor");
+        brand.setText("🦘 Math Genius");
         top.addView(brand);
 
         addSpacer(top, 14);
@@ -190,6 +193,10 @@ final class MathPanel extends FrameLayout {
         homeIncBtn = makePill("A+", v -> adjustScale(1));
         top.addView(homeIncBtn);
         addSpacer(top, 8);
+
+        homeVoiceStyleBtn = makePill("", v -> cycleVoicePreset());
+        top.addView(homeVoiceStyleBtn);
+        addSpacer(top, 6);
 
         homeTtsBtn = makePill("", v -> toggleTts());
         top.addView(homeTtsBtn);
@@ -297,6 +304,9 @@ final class MathPanel extends FrameLayout {
         quizIncBtn = makePill("A+", v -> adjustScale(1));
         top.addView(quizIncBtn);
         addSpacer(top, 6);
+        quizVoiceStyleBtn = makePill("", v -> cycleVoicePreset());
+        top.addView(quizVoiceStyleBtn);
+        addSpacer(top, 6);
         quizTtsBtn = makePill("", v -> toggleTts());
         top.addView(quizTtsBtn);
         addSpacer(top, 6);
@@ -332,10 +342,17 @@ final class MathPanel extends FrameLayout {
         promptView.setPadding(0, 0, 0, dp(10));
         card.addView(promptView);
 
-        // Hint 1 & Hint 2 Row
+        // Hint 1 & Hint 2 & Read Row
         LinearLayout hintRow = new LinearLayout(c);
         hintRow.setOrientation(LinearLayout.HORIZONTAL);
         hintRow.setPadding(0, 0, 0, dp(8));
+
+        readAgainBtn = makePill("🔊 Read", v -> {
+            if (qIdx < sessionQs.size()) speak(sessionQs.get(qIdx).prompt);
+        });
+        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        rblp.rightMargin = dp(10);
+        hintRow.addView(readAgainBtn, rblp);
 
         hint1Btn = makePill("💡 Hint 1 (Concept)", v -> showHint(1));
         LinearLayout.LayoutParams h1lp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
@@ -748,18 +765,58 @@ final class MathPanel extends FrameLayout {
         if (quizIncBtn != null) quizIncBtn.setAlpha(incAlpha);
     }
 
+    private void cycleVoicePreset() {
+        int next = (MathStore.getVoicePreset(getContext()) + 1) % MathStore.VOICE_LABELS.length;
+        MathStore.setVoicePreset(getContext(), next);
+        applyVoicePreset();
+        updateTtsButtons();
+        speak("Hello! Let us solve math together.");
+    }
+
+    private void applyVoicePreset() {
+        if (!ttsReady || tts == null) return;
+        int preset = MathStore.getVoicePreset(getContext());
+        if (preset == 1) {
+            int res = tts.setLanguage(Locale.UK);
+            if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts.setLanguage(Locale.US);
+            }
+            tts.setPitch(0.95f);
+            tts.setSpeechRate(0.86f);
+        } else if (preset == 2) {
+            tts.setLanguage(Locale.US);
+            tts.setPitch(1.22f);
+            tts.setSpeechRate(0.90f);
+        } else if (preset == 3) {
+            tts.setLanguage(Locale.US);
+            tts.setPitch(0.80f);
+            tts.setSpeechRate(0.85f);
+        } else {
+            tts.setLanguage(Locale.US);
+            tts.setPitch(0.96f);
+            tts.setSpeechRate(0.86f);
+        }
+    }
+
     private void toggleTts() {
         boolean next = !MathStore.isTtsEnabled(getContext());
         MathStore.setTtsEnabled(getContext(), next);
-        if (!next) stopSpeaking();
+        if (!next) {
+            stopSpeaking();
+        } else if (uiState == STATE_QUIZ && qIdx < sessionQs.size()) {
+            speak(sessionQs.get(qIdx).prompt);
+        }
         updateTtsButtons();
     }
 
     private void updateTtsButtons() {
         boolean on = MathStore.isTtsEnabled(getContext());
         String lbl = on ? "🔊 Voice: ON" : "🔇 Voice: OFF";
+        String styleLbl = "🎙 " + MathStore.VOICE_LABELS[MathStore.getVoicePreset(getContext())] + " ▾";
         if (homeTtsBtn != null) homeTtsBtn.setText(lbl);
         if (quizTtsBtn != null) quizTtsBtn.setText(lbl);
+        if (homeVoiceStyleBtn != null) homeVoiceStyleBtn.setText(styleLbl);
+        if (quizVoiceStyleBtn != null) quizVoiceStyleBtn.setText(styleLbl);
     }
 
     private void updateTimerLabel() {

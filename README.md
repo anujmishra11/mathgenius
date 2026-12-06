@@ -1,4 +1,4 @@
-# Math Tutor (Math Kangaroo Grade 2)
+# Math Genius (Math Kangaroo Grade 2)
 
 An interactive, 100% offline **Math Kangaroo (Grades 1–2)** Olympiad practice & mock-exam app and CleanYourTV module card for Android TV (`com.gathin.mathtutor`).
 
