@@ -91,6 +91,34 @@ final class MathStore {
         prefs(c).edit().putBoolean("tts_enabled", enabled).apply();
     }
 
+    static boolean isShowExamConditions(Context c) {
+        return prefs(c).getBoolean("show_exam_conditions", false);
+    }
+
+    static void setShowExamConditions(Context c, boolean show) {
+        prefs(c).edit().putBoolean("show_exam_conditions", show).apply();
+    }
+
+    static int getTotalSolvedCount(Context c) {
+        return getSeenIds(c).size();
+    }
+
+    static int getStreakDays(Context c) {
+        return prefs(c).getInt("streak_days", 0);
+    }
+
+    static void recordDailyActivity(Context c) {
+        long today = System.currentTimeMillis() / 86_400_000L;
+        long last = prefs(c).getLong("last_active_day", -1L);
+        int streak = prefs(c).getInt("streak_days", 0);
+        if (last == today) return;
+        int next = (last == today - 1) ? streak + 1 : 1;
+        prefs(c).edit()
+                .putLong("last_active_day", today)
+                .putInt("streak_days", next)
+                .apply();
+    }
+
     static final String[] VOICE_LABELS = {
             "Voice 1: Calm",
             "Voice 2: Warm UK",

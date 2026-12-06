@@ -12,20 +12,23 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 
 /**
- * Full-screen D-pad TV interface for Math Tutor (Math Kangaroo Grade 2).
- * Supports 6 Topic Practice sections (105 Qs each), 4 disjoint 24-Q Mock Exams (30-90m),
- * Quick 15m Sprint, Hint 1 + Visual Hint 2, Step-by-Step Explanations, A-/A+ scaling, and optional TTS.
+ * Full-screen D-pad TV interface for Math Genius (Math Kangaroo Grade 2).
+ * Features: Gear Settings modal, animated open-notebook backdrop, Fruit Tree & My Fruit Book
+ * progression (1 fruit per 10 solved Qs up to 25 fruits), Exam Skip + Grade-2 pre-submit review,
+ * responsive 1-row/2-row 5-choice layout, and post-answer visual explanations.
  */
 final class MathPanel extends FrameLayout {
 
@@ -43,13 +46,11 @@ final class MathPanel extends FrameLayout {
     private final List<Integer> scaledBaseSp = new ArrayList<>();
 
     // Home views
+    private NotebookBackdropView notebookBackdrop;
     private LinearLayout homeLayer;
-    private TextView coinsBadge;
-    private TextView examTimeBtn;
-    private TextView homeVoiceStyleBtn;
-    private TextView homeTtsBtn;
-    private TextView homeDecBtn;
-    private TextView homeIncBtn;
+    private TextView fruitBadge;
+    private TextView homeGearBtn;
+    private TextView examLbl;
     private final LinearLayout[] topicCards = new LinearLayout[6];
     private final TextView[] topicSubs = new TextView[6];
     private final View[] topicBars = new View[6];
@@ -61,17 +62,18 @@ final class MathPanel extends FrameLayout {
     private TextView quizHeaderInfo;
     private TextView quizPointsBadge;
     private TextView quizTimerText;
-    private TextView quizVoiceStyleBtn;
-    private TextView quizTtsBtn;
-    private TextView quizDecBtn;
-    private TextView quizIncBtn;
+    private TextView quizGearBtn;
     private TextView quizExitBtn;
     private MathDiagramView diagramView;
     private TextView promptView;
     private TextView readAgainBtn;
     private TextView hint1Btn;
     private TextView hint2Btn;
+    private TextView skipBtn;
+    private TextView submitExamBtn;
     private TextView hintBox;
+    private LinearLayout choiceRow1;
+    private LinearLayout choiceRow2;
     private final TextView[] choiceBtns = new TextView[5];
     private LinearLayout explainCard;
     private TextView explainTitle;
@@ -83,10 +85,36 @@ final class MathPanel extends FrameLayout {
     private LinearLayout resultLayer;
     private TextView resTitle;
     private TextView resScore;
+    private TextView resFruitBanner;
     private TextView resBreakdown;
     private TextView resReviewBtn;
     private TextView resAgainBtn;
     private TextView resHomeBtn;
+
+    // Overlays: Settings Modal, Fruit Book Modal, Pre-Submit Skip Review Modal
+    private FrameLayout settingsOverlay;
+    private TextView setTtsBtn;
+    private TextView setVoiceStyleBtn;
+    private TextView setExamTimeBtn;
+    private TextView setDecBtn;
+    private TextView setIncBtn;
+    private TextView setConditionsBtn;
+    private TextView setFruitBookBtn;
+    private TextView setCloseBtn;
+
+    private FrameLayout fruitOverlay;
+    private FruitTreeView fruitTreeView;
+    private TextView fruitStreakText;
+    private TextView fruitDetailText;
+    private LinearLayout fruitGridContainer;
+    private TextView fruitCloseBtn;
+
+    private FrameLayout examReviewOverlay;
+    private TextView examReviewTitle;
+    private TextView examReviewMsg;
+    private LinearLayout examSkippedRow;
+    private TextView examBackBtn;
+    private TextView examSubmitAnywayBtn;
 
     // Session state
     private boolean isExamMode = false;
@@ -95,6 +123,7 @@ final class MathPanel extends FrameLayout {
     private int currentExamIdx = -1; // 0..3 full, 4 sprint
     private List<MathQuestion> sessionQs = new ArrayList<>();
     private final List<MathQuestion> missedQs = new ArrayList<>();
+    private int[] examAnswers = new int[0];
     private int qIdx = 0;
     private int earnedPoints = 0;
     private int maxPoints = 0;
@@ -102,6 +131,7 @@ final class MathPanel extends FrameLayout {
     private int c3Tot = 0, c4Tot = 0, c5Tot = 0;
     private int remainingSec = 0;
     private boolean answeredCurrent = false;
+    private int sessionStartSolved = 0;
 
     private final Runnable timerTick = new Runnable() {
         @Override
@@ -110,7 +140,7 @@ final class MathPanel extends FrameLayout {
             remainingSec--;
             updateTimerLabel();
             if (remainingSec <= 0) {
-                finishSession();
+                finalizeExamAndShowResult();
                 return;
             }
             handler.postDelayed(this, 1000L);
@@ -132,13 +162,21 @@ final class MathPanel extends FrameLayout {
             }
         });
 
+        notebookBackdrop = new NotebookBackdropView(context);
         homeLayer = buildHomeLayer(context);
         quizLayer = buildQuizLayer(context);
         resultLayer = buildResultLayer(context);
+        settingsOverlay = buildSettingsOverlay(context);
+        fruitOverlay = buildFruitOverlay(context);
+        examReviewOverlay = buildExamReviewOverlay(context);
 
+        addView(notebookBackdrop, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(homeLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(quizLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(resultLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addView(settingsOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addView(fruitOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addView(examReviewOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         showHome();
     }
@@ -146,6 +184,18 @@ final class MathPanel extends FrameLayout {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+            if (settingsOverlay.getVisibility() == View.VISIBLE) {
+                closeSettings();
+                return true;
+            }
+            if (fruitOverlay.getVisibility() == View.VISIBLE) {
+                closeFruitBook();
+                return true;
+            }
+            if (examReviewOverlay.getVisibility() == View.VISIBLE) {
+                closeExamReviewOverlay();
+                return true;
+            }
             if (uiState == STATE_QUIZ || uiState == STATE_RESULT) {
                 showHome();
                 return true;
@@ -162,7 +212,7 @@ final class MathPanel extends FrameLayout {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(44), dp(26), dp(44), dp(22));
 
-        // Top Bar
+        // Clean Top Bar: Brand + Grade Badge + Fruit Book Pill + Gear Settings
         LinearLayout top = new LinearLayout(c);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -174,48 +224,36 @@ final class MathPanel extends FrameLayout {
         brand.setText("🦘 Math Genius");
         top.addView(brand);
 
-        addSpacer(top, 14);
-        coinsBadge = makeText(13, 0xFFFBBF24, true);
-        coinsBadge.setPadding(dp(12), dp(5), dp(12), dp(5));
-        GradientDrawable cbg = new GradientDrawable();
-        cbg.setCornerRadius(dp(14));
-        cbg.setColor(0x22F59E0B);
-        cbg.setStroke(dp(1), 0x66F59E0B);
-        coinsBadge.setBackground(cbg);
-        top.addView(coinsBadge);
+        addSpacer(top, 12);
+        TextView gradeBadge = makeText(12, 0xFF94E2CD, true);
+        gradeBadge.setText(GradeConfig.getActive().label);
+        gradeBadge.setPadding(dp(10), dp(4), dp(10), dp(4));
+        GradientDrawable gbg = new GradientDrawable();
+        gbg.setCornerRadius(dp(10));
+        gbg.setColor(0x2234D399);
+        gbg.setStroke(dp(1), 0x6634D399);
+        gradeBadge.setBackground(gbg);
+        top.addView(gradeBadge);
+
+        addSpacer(top, 10);
+        fruitBadge = makePill("", v -> openFruitBook());
+        top.addView(fruitBadge);
 
         View flex = new View(c);
         top.addView(flex, new LinearLayout.LayoutParams(0, 1, 1f));
 
-        examTimeBtn = makePill("", v -> cycleExamDuration());
-        top.addView(examTimeBtn);
-        addSpacer(top, 8);
-
-        homeDecBtn = makePill("A-", v -> adjustScale(-1));
-        top.addView(homeDecBtn);
-        addSpacer(top, 6);
-
-        homeIncBtn = makePill("A+", v -> adjustScale(1));
-        top.addView(homeIncBtn);
-        addSpacer(top, 8);
-
-        homeVoiceStyleBtn = makePill("", v -> cycleVoicePreset());
-        top.addView(homeVoiceStyleBtn);
-        addSpacer(top, 6);
-
-        homeTtsBtn = makePill("", v -> toggleTts());
-        top.addView(homeTtsBtn);
+        homeGearBtn = makePill("⚙️ Settings", v -> openSettings());
+        top.addView(homeGearBtn);
 
         root.addView(top, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        // Section Label: Practice
+        // Practice Section
         TextView pracLbl = makeText(12, 0xFFA7C4BC, true);
         pracLbl.setLetterSpacing(0.06f);
-        pracLbl.setText("PRACTICE BY TOPIC (GRADE 2 · 105 PROBLEMS EACH)");
+        pracLbl.setText("PRACTICE BY TOPIC (" + GradeConfig.getActive().label.toUpperCase(Locale.US) + ")");
         pracLbl.setPadding(0, 0, 0, dp(8));
         root.addView(pracLbl);
 
-        // 3x2 Topic Cards
         for (int r = 0; r < 2; r++) {
             LinearLayout row = new LinearLayout(c);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -241,7 +279,6 @@ final class MathPanel extends FrameLayout {
                 card.addView(tSub);
                 topicSubs[topic] = tSub;
 
-                // Mini progress bar
                 FrameLayout barTrack = new FrameLayout(c);
                 GradientDrawable trackBg = new GradientDrawable();
                 trackBg.setCornerRadius(dp(4));
@@ -268,10 +305,9 @@ final class MathPanel extends FrameLayout {
             root.addView(row, rlp);
         }
 
-        // Mock Exams Section
-        TextView examLbl = makeText(12, 0xFFA7C4BC, true);
+        // Mock Exams & Quick Sprint Section
+        examLbl = makeText(12, 0xFFA7C4BC, true);
         examLbl.setLetterSpacing(0.06f);
-        examLbl.setText("MOCK EXAMS (24 Qs · 96 PTS MAX) & QUICK SPRINT (RANDOM NON-EXAM)");
         examLbl.setPadding(0, dp(6), 0, dp(8));
         root.addView(examLbl);
 
@@ -312,13 +348,13 @@ final class MathPanel extends FrameLayout {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(40), dp(20), dp(40), dp(18));
 
-        // Top Bar
+        // Clean Quiz Top Bar: Q progress, points, timer, Gear Settings, Exit
         LinearLayout top = new LinearLayout(c);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(0, 0, 0, dp(10));
 
-        quizHeaderInfo = makeText(16, Color.WHITE, true);
+        quizHeaderInfo = makeText(16, 0xFFFAF7F0, true);
         top.addView(quizHeaderInfo);
 
         addSpacer(top, 12);
@@ -333,24 +369,14 @@ final class MathPanel extends FrameLayout {
         View flex = new View(c);
         top.addView(flex, new LinearLayout.LayoutParams(0, 1, 1f));
 
-        quizDecBtn = makePill("A-", v -> adjustScale(-1));
-        top.addView(quizDecBtn);
-        addSpacer(top, 6);
-        quizIncBtn = makePill("A+", v -> adjustScale(1));
-        top.addView(quizIncBtn);
-        addSpacer(top, 6);
-        quizVoiceStyleBtn = makePill("", v -> cycleVoicePreset());
-        top.addView(quizVoiceStyleBtn);
-        addSpacer(top, 6);
-        quizTtsBtn = makePill("", v -> toggleTts());
-        top.addView(quizTtsBtn);
-        addSpacer(top, 6);
+        quizGearBtn = makePill("⚙️ Settings", v -> openSettings());
+        top.addView(quizGearBtn);
+        addSpacer(top, 8);
         quizExitBtn = makePill("✕ Exit", v -> showHome());
         top.addView(quizExitBtn);
 
         root.addView(top, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        // Scrollable Stage Card
         ScrollView scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);
 
@@ -358,12 +384,11 @@ final class MathPanel extends FrameLayout {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(26), dp(18), dp(26), dp(18));
         GradientDrawable cbg = new GradientDrawable();
-        cbg.setColor(0xFFFAF7F0); // Warm cream contest paper
+        cbg.setColor(0xFFFAF7F0);
         cbg.setCornerRadius(dp(18));
         cbg.setStroke(dp(2), 0xFFD6CEBF);
         card.setBackground(cbg);
 
-        // Visual Diagram inside chalkboard inset
         diagramView = new MathDiagramView(c);
         GradientDrawable diagBg = new GradientDrawable();
         diagBg.setColor(0xFF132621);
@@ -375,7 +400,6 @@ final class MathPanel extends FrameLayout {
         dlp.bottomMargin = dp(10);
         card.addView(diagramView, dlp);
 
-        // Prompt in editorial serif ink
         promptView = makeText(18, 0xFF1E293B, true);
         promptView.setTypeface(Typeface.create("serif", Typeface.BOLD));
         promptView.setSingleLine(false);
@@ -383,7 +407,7 @@ final class MathPanel extends FrameLayout {
         promptView.setPadding(0, 0, 0, dp(10));
         card.addView(promptView);
 
-        // Hint 1 & Hint 2 & Read Row
+        // Action Row: Read, Hint 1/2 (Practice), Skip & Review/Submit (Exam)
         LinearLayout hintRow = new LinearLayout(c);
         hintRow.setOrientation(LinearLayout.HORIZONTAL);
         hintRow.setPadding(0, 0, 0, dp(8));
@@ -402,6 +426,15 @@ final class MathPanel extends FrameLayout {
 
         hint2Btn = makePill("🔍 Hint 2 (Visual Guide)", v -> showHint(2));
         hintRow.addView(hint2Btn);
+
+        skipBtn = makePill("⏭ Skip", v -> skipCurrentQuestion());
+        LinearLayout.LayoutParams sklp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        sklp.rightMargin = dp(10);
+        hintRow.addView(skipBtn, sklp);
+
+        submitExamBtn = makePrimaryPill("✓ Review & Submit", v -> trySubmitExam());
+        hintRow.addView(submitExamBtn);
+
         card.addView(hintRow);
 
         hintBox = makeText(14, 0xFF78350F, true);
@@ -416,15 +449,15 @@ final class MathPanel extends FrameLayout {
         hblp.bottomMargin = dp(10);
         card.addView(hintBox, hblp);
 
-        // 5 Choices (A-E) in 2 clean rows: A B C, then D E
+        // Responsive Choice Rows (1 row of 5 when compact, 2 rows when longer)
         String[] letters = {"A", "B", "C", "D", "E"};
-        LinearLayout row1 = new LinearLayout(c);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
+        choiceRow1 = new LinearLayout(c);
+        choiceRow1.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams r1lp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         r1lp.bottomMargin = dp(8);
 
-        LinearLayout row2 = new LinearLayout(c);
-        row2.setOrientation(LinearLayout.HORIZONTAL);
+        choiceRow2 = new LinearLayout(c);
+        choiceRow2.setOrientation(LinearLayout.HORIZONTAL);
 
         for (int i = 0; i < 5; i++) {
             final int idx = i;
@@ -433,7 +466,7 @@ final class MathPanel extends FrameLayout {
             cb.setMaxLines(2);
             cb.setEllipsize(TextUtils.TruncateAt.END);
             cb.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-            cb.setPadding(dp(14), dp(10), dp(14), dp(10));
+            cb.setPadding(dp(12), dp(10), dp(12), dp(10));
             cb.setMinHeight(dp(46));
             cb.setFocusable(true);
             cb.setFocusableInTouchMode(true);
@@ -441,22 +474,16 @@ final class MathPanel extends FrameLayout {
             cb.setTag(letters[i]);
             styleChoice(cb, 0, false);
             cb.setOnFocusChangeListener((v, hasFocus) -> {
-                if (!answeredCurrent) styleChoice(cb, 0, hasFocus);
+                if (!answeredCurrent) {
+                    boolean picked = isExamMode && qIdx < examAnswers.length && examAnswers[qIdx] == idx;
+                    styleChoice(cb, picked ? 3 : 0, hasFocus);
+                }
             });
             cb.setOnClickListener(v -> onChoiceSelected(idx));
             choiceBtns[i] = cb;
-
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
-            if (i < 3) {
-                if (i < 2) clp.rightMargin = dp(10);
-                row1.addView(cb, clp);
-            } else {
-                if (i == 3) clp.rightMargin = dp(10);
-                row2.addView(cb, clp);
-            }
         }
-        card.addView(row1, r1lp);
-        card.addView(row2, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        card.addView(choiceRow1, r1lp);
+        card.addView(choiceRow2, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         // Step-by-Step + Visual Explanation Card
         explainCard = new LinearLayout(c);
@@ -514,7 +541,7 @@ final class MathPanel extends FrameLayout {
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(dp(34), dp(28), dp(34), dp(28));
+        card.setPadding(dp(34), dp(26), dp(34), dp(26));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xEE17362E);
         bg.setCornerRadius(dp(22));
@@ -525,21 +552,34 @@ final class MathPanel extends FrameLayout {
         resTitle.setTypeface(Typeface.create("serif", Typeface.BOLD));
         card.addView(resTitle);
 
-        resScore = makeText(34, 0xFFFBBF24, true);
+        resScore = makeText(32, 0xFFFBBF24, true);
         resScore.setPadding(0, dp(10), 0, dp(6));
         card.addView(resScore);
+
+        resFruitBanner = makeText(14, 0xFF34D399, true);
+        resFruitBanner.setGravity(Gravity.CENTER);
+        resFruitBanner.setSingleLine(false);
+        resFruitBanner.setPadding(dp(14), dp(8), dp(14), dp(8));
+        GradientDrawable fbg = new GradientDrawable();
+        fbg.setCornerRadius(dp(10));
+        fbg.setColor(0x2234D399);
+        fbg.setStroke(dp(1), 0x6634D399);
+        resFruitBanner.setBackground(fbg);
+        LinearLayout.LayoutParams fblp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        fblp.bottomMargin = dp(10);
+        card.addView(resFruitBanner, fblp);
 
         resBreakdown = makeText(14, 0xFFCBD5E1, false);
         resBreakdown.setGravity(Gravity.CENTER);
         resBreakdown.setSingleLine(false);
-        resBreakdown.setPadding(0, 0, 0, dp(20));
+        resBreakdown.setPadding(0, 0, 0, dp(18));
         card.addView(resBreakdown);
 
         LinearLayout btnRow = new LinearLayout(c);
         btnRow.setOrientation(LinearLayout.HORIZONTAL);
         btnRow.setGravity(Gravity.CENTER);
 
-        resReviewBtn = makePrimaryPill("Review Missed", v -> startReviewMissed());
+        resReviewBtn = makePrimaryPill("Retry Missed", v -> startReviewMissed());
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         rlp.rightMargin = dp(12);
         btnRow.addView(resReviewBtn, rlp);
@@ -556,8 +596,319 @@ final class MathPanel extends FrameLayout {
         btnRow.addView(resHomeBtn);
 
         card.addView(btnRow);
-        root.addView(card, new LinearLayout.LayoutParams(dp(640), LayoutParams.WRAP_CONTENT));
+        root.addView(card, new LinearLayout.LayoutParams(dp(660), LayoutParams.WRAP_CONTENT));
         return root;
+    }
+
+    // -------------------------------------------------------------------------
+    // GEAR SETTINGS MODAL
+    // -------------------------------------------------------------------------
+    private FrameLayout buildSettingsOverlay(Context c) {
+        FrameLayout scrim = new FrameLayout(c);
+        scrim.setBackgroundColor(0xBB07110E);
+        scrim.setVisibility(View.GONE);
+        scrim.setClickable(true);
+
+        LinearLayout panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(28), dp(22), dp(28), dp(22));
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setColor(0xFF15322A);
+        pbg.setCornerRadius(dp(18));
+        pbg.setStroke(dp(2), 0x88FBBF24);
+        panel.setBackground(pbg);
+
+        TextView title = makeText(20, 0xFFFAF7F0, true);
+        title.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        title.setText("⚙️ Settings (" + GradeConfig.getActive().label + ")");
+        title.setPadding(0, 0, 0, dp(14));
+        panel.addView(title);
+
+        setTtsBtn = makePill("", v -> toggleTts());
+        addSettingRow(panel, "Voice Read-Aloud", setTtsBtn);
+
+        setVoiceStyleBtn = makePill("", v -> cycleVoicePreset());
+        addSettingRow(panel, "Voice Tone / Style", setVoiceStyleBtn);
+
+        setExamTimeBtn = makePill("", v -> cycleExamDuration());
+        addSettingRow(panel, "Mock Exam Timer", setExamTimeBtn);
+
+        LinearLayout scaleRow = new LinearLayout(c);
+        scaleRow.setOrientation(LinearLayout.HORIZONTAL);
+        setDecBtn = makePill("A-", v -> adjustScale(-1));
+        setIncBtn = makePill("A+", v -> adjustScale(1));
+        scaleRow.addView(setDecBtn);
+        addSpacer(scaleRow, 8);
+        scaleRow.addView(setIncBtn);
+        addSettingRow(panel, "Text Size", scaleRow);
+
+        setConditionsBtn = makePill("", v -> toggleExamConditions());
+        addSettingRow(panel, "Show Exam Conditions", setConditionsBtn);
+
+        LinearLayout bottomRow = new LinearLayout(c);
+        bottomRow.setOrientation(LinearLayout.HORIZONTAL);
+        bottomRow.setGravity(Gravity.END);
+        bottomRow.setPadding(0, dp(12), 0, 0);
+
+        setFruitBookBtn = makePill("🌳 My Fruit Book", v -> {
+            closeSettings();
+            openFruitBook();
+        });
+        LinearLayout.LayoutParams fblp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        fblp.rightMargin = dp(10);
+        bottomRow.addView(setFruitBookBtn, fblp);
+
+        setCloseBtn = makePrimaryPill("Done", v -> closeSettings());
+        bottomRow.addView(setCloseBtn);
+        panel.addView(bottomRow);
+
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(560), LayoutParams.WRAP_CONTENT);
+        flp.gravity = Gravity.CENTER;
+        scrim.addView(panel, flp);
+        return scrim;
+    }
+
+    private void addSettingRow(LinearLayout parent, String label, View control) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(5), 0, dp(5));
+
+        TextView lbl = makeText(14, 0xFFE2E8F0, true);
+        lbl.setText(label);
+        row.addView(lbl, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(control);
+        parent.addView(row);
+    }
+
+    private void openSettings() {
+        refreshSettingsLabels();
+        settingsOverlay.setVisibility(View.VISIBLE);
+        setTtsBtn.post(setTtsBtn::requestFocus);
+    }
+
+    private void closeSettings() {
+        settingsOverlay.setVisibility(View.GONE);
+        if (uiState == STATE_HOME) {
+            updateExamLabel();
+            homeGearBtn.post(homeGearBtn::requestFocus);
+        } else if (uiState == STATE_QUIZ) {
+            quizGearBtn.post(quizGearBtn::requestFocus);
+        }
+    }
+
+    private void refreshSettingsLabels() {
+        boolean on = MathStore.isTtsEnabled(getContext());
+        setTtsBtn.setText(on ? "🔊 Voice: ON" : "🔇 Voice: OFF");
+        setVoiceStyleBtn.setText("🎙 " + MathStore.VOICE_LABELS[MathStore.getVoicePreset(getContext())] + " ▾");
+        setExamTimeBtn.setText("⏱ " + MathStore.getExamDurationMin(getContext()) + " min ▾");
+        setConditionsBtn.setText(MathStore.isShowExamConditions(getContext()) ? "👁 Shown" : "🙈 Hidden");
+        updateScaleButtons();
+    }
+
+    // -------------------------------------------------------------------------
+    // MY FRUIT BOOK & FRUIT TREE MODAL
+    // -------------------------------------------------------------------------
+    private FrameLayout buildFruitOverlay(Context c) {
+        FrameLayout scrim = new FrameLayout(c);
+        scrim.setBackgroundColor(0xCC07110E);
+        scrim.setVisibility(View.GONE);
+        scrim.setClickable(true);
+
+        LinearLayout panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(26), dp(20), dp(26), dp(20));
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setColor(0xFF132A23);
+        pbg.setCornerRadius(dp(18));
+        pbg.setStroke(dp(2), 0x8834D399);
+        panel.setBackground(pbg);
+
+        LinearLayout hdr = new LinearLayout(c);
+        hdr.setOrientation(LinearLayout.HORIZONTAL);
+        hdr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = makeText(20, 0xFFFAF7F0, true);
+        title.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        title.setText("🌳 My Fruit Book (1 Fruit = 10 Solved Qs)");
+        hdr.addView(title, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+
+        fruitStreakText = makeText(13, 0xFFFBBF24, true);
+        hdr.addView(fruitStreakText);
+        addSpacer(hdr, 12);
+        fruitCloseBtn = makePrimaryPill("Close", v -> closeFruitBook());
+        hdr.addView(fruitCloseBtn);
+        panel.addView(hdr);
+
+        LinearLayout body = new LinearLayout(c);
+        body.setOrientation(LinearLayout.HORIZONTAL);
+        body.setPadding(0, dp(12), 0, dp(8));
+
+        fruitTreeView = new FruitTreeView(c);
+        GradientDrawable tbg = new GradientDrawable();
+        tbg.setColor(0xFF0C1D18);
+        tbg.setCornerRadius(dp(14));
+        tbg.setStroke(dp(1), 0x4434D399);
+        fruitTreeView.setBackground(tbg);
+        body.addView(fruitTreeView, new LinearLayout.LayoutParams(dp(270), dp(270)));
+
+        addSpacer(body, 14);
+
+        ScrollView gridScroll = new ScrollView(c);
+        gridScroll.setVerticalScrollBarEnabled(false);
+        fruitGridContainer = new LinearLayout(c);
+        fruitGridContainer.setOrientation(LinearLayout.VERTICAL);
+        gridScroll.addView(fruitGridContainer);
+        body.addView(gridScroll, new LinearLayout.LayoutParams(0, dp(270), 1f));
+
+        panel.addView(body);
+
+        fruitDetailText = makeText(14, 0xFFFDE68A, false);
+        fruitDetailText.setSingleLine(false);
+        fruitDetailText.setPadding(dp(12), dp(8), dp(12), dp(8));
+        GradientDrawable dbg = new GradientDrawable();
+        dbg.setColor(0x22FBBF24);
+        dbg.setCornerRadius(dp(10));
+        dbg.setStroke(dp(1), 0x66FBBF24);
+        fruitDetailText.setBackground(dbg);
+        panel.addView(fruitDetailText);
+
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(800), LayoutParams.WRAP_CONTENT);
+        flp.gravity = Gravity.CENTER;
+        scrim.addView(panel, flp);
+        return scrim;
+    }
+
+    private void openFruitBook() {
+        int totalSolved = MathStore.getTotalSolvedCount(getContext());
+        int unlocked = FruitCatalog.countUnlocked(totalSolved);
+        int streak = MathStore.getStreakDays(getContext());
+        String streakBadge = streak >= 30 ? "🏆 " + streak + "-day Legendary Streak!"
+                : (streak >= 7 ? "🌟 " + streak + "-day Rare Streak!"
+                : (streak >= 3 ? "🔥 " + streak + "-day Streak!" : "📅 " + Math.max(1, streak) + "-day Streak"));
+        fruitStreakText.setText(streakBadge);
+        fruitTreeView.bind(totalSolved);
+
+        fruitGridContainer.removeAllViews();
+        Context c = getContext();
+        for (int r = 0; r < 5; r++) {
+            LinearLayout row = new LinearLayout(c);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = dp(6);
+            for (int col = 0; col < 5; col++) {
+                final int idx = r * 5 + col;
+                final FruitCatalog.Fruit f = FruitCatalog.FRUITS[idx];
+                final boolean isUnlocked = idx < unlocked;
+                TextView tile = makeText(12, isUnlocked ? Color.WHITE : 0xFF64748B, true);
+                tile.setGravity(Gravity.CENTER);
+                tile.setPadding(dp(6), dp(8), dp(6), dp(8));
+                tile.setText(isUnlocked ? (f.emoji + "\n" + f.name) : ("🔒\n" + f.requiredSolved() + " Qs"));
+                tile.setFocusable(true);
+                tile.setFocusableInTouchMode(true);
+                tile.setClickable(true);
+                styleFruitTile(tile, isUnlocked, false, f.color);
+                tile.setOnFocusChangeListener((v, hasFocus) -> {
+                    styleFruitTile(tile, isUnlocked, hasFocus, f.color);
+                    if (hasFocus) showFruitDetail(f, isUnlocked, totalSolved);
+                });
+                tile.setOnClickListener(v -> showFruitDetail(f, isUnlocked, totalSolved));
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+                if (col < 4) tlp.rightMargin = dp(6);
+                row.addView(tile, tlp);
+            }
+            fruitGridContainer.addView(row, rlp);
+        }
+
+        if (unlocked > 0) {
+            showFruitDetail(FruitCatalog.FRUITS[unlocked - 1], true, totalSolved);
+        } else {
+            int rem = FruitCatalog.remainingForNext(totalSolved);
+            fruitDetailText.setText("Solve " + rem + " more practice questions to grow your first 🍎 Apple on the tree!");
+        }
+        fruitOverlay.setVisibility(View.VISIBLE);
+        fruitCloseBtn.post(fruitCloseBtn::requestFocus);
+    }
+
+    private void showFruitDetail(FruitCatalog.Fruit f, boolean unlocked, int totalSolved) {
+        if (unlocked) {
+            fruitDetailText.setText(f.emoji + " " + f.name + " [" + f.rarity + "] — " + f.funFact);
+        } else {
+            int need = Math.max(0, f.requiredSolved() - totalSolved);
+            fruitDetailText.setText("🔒 " + f.name + " (" + f.rarity + ") — Solve " + need + " more practice questions to unlock!");
+        }
+    }
+
+    private void closeFruitBook() {
+        fruitOverlay.setVisibility(View.GONE);
+        if (uiState == STATE_HOME) fruitBadge.post(fruitBadge::requestFocus);
+    }
+
+    private void styleFruitTile(TextView tv, boolean unlocked, boolean focused, int accent) {
+        GradientDrawable d = new GradientDrawable();
+        d.setCornerRadius(dp(8));
+        d.setColor(unlocked ? (focused ? 0xFF214A3F : 0xFF17362E) : 0xFF0E1D19);
+        d.setStroke(dp(focused ? 2 : 1), focused ? 0xFFFBBF24 : (unlocked ? (accent & 0x88FFFFFF) : 0x33FFFFFF));
+        tv.setBackground(d);
+    }
+
+    // -------------------------------------------------------------------------
+    // PRE-SUBMIT EXAM SKIP REVIEW MODAL
+    // -------------------------------------------------------------------------
+    private FrameLayout buildExamReviewOverlay(Context c) {
+        FrameLayout scrim = new FrameLayout(c);
+        scrim.setBackgroundColor(0xCC07110E);
+        scrim.setVisibility(View.GONE);
+        scrim.setClickable(true);
+
+        LinearLayout panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(28), dp(22), dp(28), dp(22));
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setColor(0xFF15322A);
+        pbg.setCornerRadius(dp(18));
+        pbg.setStroke(dp(2), 0xFFF59E0B);
+        panel.setBackground(pbg);
+
+        examReviewTitle = makeText(20, 0xFFFBBF24, true);
+        panel.addView(examReviewTitle);
+
+        examReviewMsg = makeText(14, 0xFFE2E8F0, false);
+        examReviewMsg.setSingleLine(false);
+        examReviewMsg.setPadding(0, dp(8), 0, dp(12));
+        panel.addView(examReviewMsg);
+
+        ScrollView sv = new ScrollView(c);
+        sv.setVerticalScrollBarEnabled(false);
+        examSkippedRow = new LinearLayout(c);
+        examSkippedRow.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(examSkippedRow);
+        panel.addView(sv, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(140)));
+
+        LinearLayout btns = new LinearLayout(c);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        btns.setGravity(Gravity.END);
+        btns.setPadding(0, dp(12), 0, 0);
+
+        examBackBtn = makePrimaryPill("Back to Exam", v -> closeExamReviewOverlay());
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        blp.rightMargin = dp(10);
+        btns.addView(examBackBtn, blp);
+
+        examSubmitAnywayBtn = makePill("Submit Anyway", v -> {
+            closeExamReviewOverlay();
+            finalizeExamAndShowResult();
+        });
+        btns.addView(examSubmitAnywayBtn);
+        panel.addView(btns);
+
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(620), LayoutParams.WRAP_CONTENT);
+        flp.gravity = Gravity.CENTER;
+        scrim.addView(panel, flp);
+        return scrim;
+    }
+
+    private void closeExamReviewOverlay() {
+        examReviewOverlay.setVisibility(View.GONE);
     }
 
     // -------------------------------------------------------------------------
@@ -568,18 +919,22 @@ final class MathPanel extends FrameLayout {
         handler.removeCallbacks(timerTick);
         stopSpeaking();
 
+        notebookBackdrop.setVisibility(View.VISIBLE);
+        notebookBackdrop.setAnimating(true);
         homeLayer.setVisibility(View.VISIBLE);
         quizLayer.setVisibility(View.GONE);
         resultLayer.setVisibility(View.GONE);
+        settingsOverlay.setVisibility(View.GONE);
+        fruitOverlay.setVisibility(View.GONE);
+        examReviewOverlay.setVisibility(View.GONE);
 
-        coinsBadge.setText("★ " + MathStore.getCoins(getContext()) + " pts");
-        examTimeBtn.setText("⏱ Exam: " + MathStore.getExamDurationMin(getContext()) + "m ▾");
-        updateTtsButtons();
-        updateScaleButtons();
-
+        int totalSolved = MathStore.getTotalSolvedCount(getContext());
+        int fruits = FruitCatalog.countUnlocked(totalSolved);
+        fruitBadge.setText("🌳 " + fruits + "/" + FruitCatalog.MAX_FRUITS + " Fruits");
+        updateExamLabel();
         lockNoticeBanner.setVisibility(View.GONE);
-        int lowestSolved = MathStore.getLowestSectionSolved(getContext());
 
+        int lowestSolved = MathStore.getLowestSectionSolved(getContext());
         for (int t = 0; t < 6; t++) {
             List<MathQuestion> pool = MathBank.getTopicQuestions(t);
             int seen = MathStore.countSeenInPool(getContext(), pool);
@@ -615,6 +970,14 @@ final class MathPanel extends FrameLayout {
         examBtns[4].setAlpha(1.0f);
 
         topicCards[0].post(topicCards[0]::requestFocus);
+    }
+
+    private void updateExamLabel() {
+        if (MathStore.isShowExamConditions(getContext())) {
+            examLbl.setText("MOCK EXAMS (24 Qs · 96 PTS MAX · GRADE 2: NO NEGATIVE MARKING) & QUICK SPRINT");
+        } else {
+            examLbl.setText("MOCK EXAMS & QUICK SPRINT");
+        }
     }
 
     private void startPractice(int topic) {
@@ -668,7 +1031,11 @@ final class MathPanel extends FrameLayout {
         maxPoints = 0;
         c3Hit = c4Hit = c5Hit = 0;
         c3Tot = c4Tot = c5Tot = 0;
+        sessionStartSolved = MathStore.getTotalSolvedCount(getContext());
         if (!isReviewMode) missedQs.clear();
+
+        examAnswers = new int[sessionQs.size()];
+        Arrays.fill(examAnswers, -1);
 
         for (MathQuestion q : sessionQs) {
             maxPoints += q.points;
@@ -677,11 +1044,11 @@ final class MathPanel extends FrameLayout {
             else c5Tot++;
         }
 
+        notebookBackdrop.setAnimating(false);
+        notebookBackdrop.setVisibility(View.GONE);
         homeLayer.setVisibility(View.GONE);
         quizLayer.setVisibility(View.VISIBLE);
         resultLayer.setVisibility(View.GONE);
-        updateTtsButtons();
-        updateScaleButtons();
         renderQuestion();
     }
 
@@ -689,7 +1056,9 @@ final class MathPanel extends FrameLayout {
         MathQuestion q = sessionQs.get(qIdx);
         answeredCurrent = false;
 
-        String prefix = isReviewMode ? "Review " : (isExamMode ? (currentExamIdx == 4 ? "Quick Sprint · " : "Exam " + (currentExamIdx + 1) + " · ") : MathStore.TOPIC_ICONS[currentTopic] + " ");
+        String prefix = isReviewMode ? "Retry Missed · "
+                : (isExamMode ? (currentExamIdx == 4 ? "Quick Sprint · " : "Exam " + (currentExamIdx + 1) + " · ")
+                : MathStore.TOPIC_ICONS[currentTopic] + " ");
         quizHeaderInfo.setText(prefix + "Q " + (qIdx + 1) + " / " + sessionQs.size());
 
         quizPointsBadge.setText(q.points + " pts");
@@ -710,23 +1079,58 @@ final class MathPanel extends FrameLayout {
 
         promptView.setText(q.prompt);
 
-        // Hints always available in Practice & Review; hidden during timed Exam
         boolean allowHints = !isExamMode;
         hint1Btn.setVisibility(allowHints ? View.VISIBLE : View.GONE);
         hint2Btn.setVisibility(allowHints ? View.VISIBLE : View.GONE);
+        skipBtn.setVisibility(isExamMode ? View.VISIBLE : View.GONE);
+        submitExamBtn.setVisibility(isExamMode ? View.VISIBLE : View.GONE);
         hintBox.setVisibility(View.GONE);
         explainCard.setVisibility(View.GONE);
 
+        // Responsive 5-choice layout: 1 row of 5 if concise, 2 rows (3+2) otherwise
+        int maxLen = 0;
+        for (String ch : q.choices) {
+            if (ch != null && ch.length() > maxLen) maxLen = ch.length();
+        }
+        boolean singleRow = maxLen <= 14 && MathStore.getTextScale(getContext()) <= 1.05f;
+        layoutChoiceRows(singleRow);
+
         String[] letters = {"A", "B", "C", "D", "E"};
         for (int i = 0; i < 5; i++) {
-            choiceBtns[i].setText(letters[i] + ")  " + q.choices[i]);
+            choiceBtns[i].setText(letters[i] + ") " + q.choices[i]);
             choiceBtns[i].setFocusable(true);
-            styleChoice(choiceBtns[i], 0, i == 0);
+            boolean picked = isExamMode && qIdx < examAnswers.length && examAnswers[qIdx] == i;
+            styleChoice(choiceBtns[i], picked ? 3 : 0, i == 0);
         }
         choiceBtns[0].post(choiceBtns[0]::requestFocus);
 
         if (MathStore.isTtsEnabled(getContext())) {
             speak(q.prompt);
+        }
+    }
+
+    private void layoutChoiceRows(boolean singleRow) {
+        choiceRow1.removeAllViews();
+        choiceRow2.removeAllViews();
+        if (singleRow) {
+            choiceRow2.setVisibility(View.GONE);
+            for (int i = 0; i < 5; i++) {
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+                if (i < 4) clp.rightMargin = dp(8);
+                choiceRow1.addView(choiceBtns[i], clp);
+            }
+        } else {
+            choiceRow2.setVisibility(View.VISIBLE);
+            for (int i = 0; i < 5; i++) {
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+                if (i < 3) {
+                    if (i < 2) clp.rightMargin = dp(10);
+                    choiceRow1.addView(choiceBtns[i], clp);
+                } else {
+                    if (i == 3) clp.rightMargin = dp(10);
+                    choiceRow2.addView(choiceBtns[i], clp);
+                }
+            }
         }
     }
 
@@ -743,30 +1147,45 @@ final class MathPanel extends FrameLayout {
         }
     }
 
+    private void skipCurrentQuestion() {
+        if (!isExamMode) return;
+        if (qIdx + 1 < sessionQs.size()) {
+            qIdx++;
+            renderQuestion();
+        } else {
+            trySubmitExam();
+        }
+    }
+
     private void onChoiceSelected(int idx) {
         if (answeredCurrent) return;
-        answeredCurrent = true;
         MathQuestion q = sessionQs.get(qIdx);
-        // Only section practice counts toward the 6-section exam unlock progress
-        if (!isExamMode && !isReviewMode) {
+
+        if (isExamMode) {
+            examAnswers[qIdx] = idx;
+            if (qIdx + 1 < sessionQs.size()) {
+                qIdx++;
+                renderQuestion();
+            } else {
+                trySubmitExam();
+            }
+            return;
+        }
+
+        answeredCurrent = true;
+        if (!isReviewMode) {
             MathStore.markSeen(getContext(), q.id);
+            MathStore.recordDailyActivity(getContext());
         }
 
         boolean correct = (idx == q.correctIdx);
         if (correct) {
             earnedPoints += q.points;
-            MathStore.addCoins(getContext(), q.points);
             if (q.points == 3) c3Hit++;
             else if (q.points == 4) c4Hit++;
             else c5Hit++;
         } else if (!isReviewMode) {
             missedQs.add(q);
-        }
-
-        if (isExamMode) {
-            // Timed exam advances right to next question (review comes at end)
-            advanceQuestion();
-            return;
         }
 
         for (int i = 0; i < 5; i++) {
@@ -785,6 +1204,70 @@ final class MathPanel extends FrameLayout {
         if (MathStore.isTtsEnabled(getContext())) {
             speak(q.explanation);
         }
+    }
+
+    private void trySubmitExam() {
+        List<Integer> skipped = new ArrayList<>();
+        for (int i = 0; i < sessionQs.size(); i++) {
+            if (i >= examAnswers.length || examAnswers[i] < 0) skipped.add(i);
+        }
+        if (skipped.isEmpty()) {
+            finalizeExamAndShowResult();
+            return;
+        }
+
+        GradeConfig cfg = GradeConfig.getActive();
+        examReviewTitle.setText("⚠️ " + skipped.size() + " Skipped Question" + (skipped.size() == 1 ? "" : "s"));
+        if (cfg.recommendAttemptAll && !cfg.hasNegativeMarking) {
+            examReviewMsg.setText(cfg.label + " has NO negative marking! Try every skipped question before submitting (or jump to one below):");
+        } else {
+            examReviewMsg.setText("You have unanswered questions. Jump back to answer them or submit anyway:");
+        }
+
+        examSkippedRow.removeAllViews();
+        Context c = getContext();
+        LinearLayout row = null;
+        for (int k = 0; k < skipped.size(); k++) {
+            if (k % 5 == 0) {
+                row = new LinearLayout(c);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+                rlp.bottomMargin = dp(6);
+                examSkippedRow.addView(row, rlp);
+            }
+            final int targetIdx = skipped.get(k);
+            TextView qBtn = makePill("Q " + (targetIdx + 1), v -> {
+                closeExamReviewOverlay();
+                qIdx = targetIdx;
+                renderQuestion();
+            });
+            qBtn.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+            if (k % 5 < 4) qlp.rightMargin = dp(6);
+            row.addView(qBtn, qlp);
+        }
+
+        examReviewOverlay.setVisibility(View.VISIBLE);
+        examBackBtn.post(examBackBtn::requestFocus);
+    }
+
+    private void finalizeExamAndShowResult() {
+        earnedPoints = 0;
+        c3Hit = c4Hit = c5Hit = 0;
+        missedQs.clear();
+        for (int i = 0; i < sessionQs.size(); i++) {
+            MathQuestion q = sessionQs.get(i);
+            int ans = (i < examAnswers.length) ? examAnswers[i] : -1;
+            if (ans == q.correctIdx) {
+                earnedPoints += q.points;
+                if (q.points == 3) c3Hit++;
+                else if (q.points == 4) c4Hit++;
+                else c5Hit++;
+            } else {
+                missedQs.add(q);
+            }
+        }
+        finishSession();
     }
 
     private void advanceQuestion() {
@@ -809,8 +1292,40 @@ final class MathPanel extends FrameLayout {
         quizLayer.setVisibility(View.GONE);
         resultLayer.setVisibility(View.VISIBLE);
 
-        resTitle.setText(isExamMode ? "Mock Exam Complete!" : (isReviewMode ? "Review Complete!" : "Practice Complete!"));
+        if (isReviewMode) {
+            int fixed = c3Hit + c4Hit + c5Hit;
+            resTitle.setText("Missed Questions Retry Complete!");
+            resScore.setText("Fixed " + fixed + " / " + sessionQs.size());
+            resFruitBanner.setVisibility(View.GONE);
+            resBreakdown.setText("Original exam/practice score stays unchanged.\nRetrying missed problems builds mastery!");
+            resReviewBtn.setVisibility(View.GONE);
+            resAgainBtn.setVisibility(View.GONE);
+            resHomeBtn.post(resHomeBtn::requestFocus);
+            return;
+        }
+
+        resAgainBtn.setVisibility(View.VISIBLE);
+        resTitle.setText(isExamMode ? (currentExamIdx == 4 ? "Quick Sprint Complete!" : "Mock Exam Complete!") : "Practice Complete!");
         resScore.setText(earnedPoints + " / " + maxPoints + " pts");
+
+        int totalSolved = MathStore.getTotalSolvedCount(getContext());
+        int oldFruits = FruitCatalog.countUnlocked(sessionStartSolved);
+        int newFruits = FruitCatalog.countUnlocked(totalSolved);
+        int rem = FruitCatalog.remainingForNext(totalSolved);
+
+        if (!isExamMode && newFruits > oldFruits) {
+            FruitCatalog.Fruit unlocked = FruitCatalog.FRUITS[newFruits - 1];
+            resFruitBanner.setText("✅ Great job! " + unlocked.emoji + " " + unlocked.name
+                    + " Unlocked! (" + (rem == 0 ? "All 25 fruits grown!" : rem + " Qs to next fruit") + ")");
+            resFruitBanner.setVisibility(View.VISIBLE);
+        } else if (!isExamMode) {
+            resFruitBanner.setText("🌳 " + newFruits + "/25 Fruits Grown · "
+                    + (rem == 0 ? "Fruit Tree Complete!" : rem + " more solved Qs for next fruit"));
+            resFruitBanner.setVisibility(View.VISIBLE);
+        } else {
+            resFruitBanner.setVisibility(View.GONE);
+        }
+
         resBreakdown.setText(
                 "3-pt: " + c3Hit + "/" + c3Tot
                         + "   ·   4-pt: " + c4Hit + "/" + c4Tot
@@ -824,7 +1339,7 @@ final class MathPanel extends FrameLayout {
     }
 
     // -------------------------------------------------------------------------
-    // SETTINGS HELPERS (Timer, Text Size, TTS)
+    // SETTINGS HELPERS (Timer, Text Size, TTS, Conditions)
     // -------------------------------------------------------------------------
     private void cycleExamDuration() {
         int cur = MathStore.getExamDurationMin(getContext());
@@ -837,7 +1352,14 @@ final class MathPanel extends FrameLayout {
             }
         }
         MathStore.setExamDurationMin(getContext(), next);
-        examTimeBtn.setText("⏱ Exam: " + next + "m ▾");
+        refreshSettingsLabels();
+    }
+
+    private void toggleExamConditions() {
+        boolean next = !MathStore.isShowExamConditions(getContext());
+        MathStore.setShowExamConditions(getContext(), next);
+        refreshSettingsLabels();
+        updateExamLabel();
     }
 
     private void adjustScale(int delta) {
@@ -853,17 +1375,15 @@ final class MathPanel extends FrameLayout {
         int lvl = MathStore.getTextSizeLevel(getContext());
         float decAlpha = lvl > 0 ? 1.0f : 0.45f;
         float incAlpha = lvl < 4 ? 1.0f : 0.45f;
-        if (homeDecBtn != null) homeDecBtn.setAlpha(decAlpha);
-        if (homeIncBtn != null) homeIncBtn.setAlpha(incAlpha);
-        if (quizDecBtn != null) quizDecBtn.setAlpha(decAlpha);
-        if (quizIncBtn != null) quizIncBtn.setAlpha(incAlpha);
+        if (setDecBtn != null) setDecBtn.setAlpha(decAlpha);
+        if (setIncBtn != null) setIncBtn.setAlpha(incAlpha);
     }
 
     private void cycleVoicePreset() {
         int next = (MathStore.getVoicePreset(getContext()) + 1) % MathStore.VOICE_LABELS.length;
         MathStore.setVoicePreset(getContext(), next);
         applyVoicePreset();
-        updateTtsButtons();
+        refreshSettingsLabels();
         speak("Hello! Let us solve math together.");
     }
 
@@ -900,17 +1420,7 @@ final class MathPanel extends FrameLayout {
         } else if (uiState == STATE_QUIZ && qIdx < sessionQs.size()) {
             speak(sessionQs.get(qIdx).prompt);
         }
-        updateTtsButtons();
-    }
-
-    private void updateTtsButtons() {
-        boolean on = MathStore.isTtsEnabled(getContext());
-        String lbl = on ? "🔊 Voice: ON" : "🔇 Voice: OFF";
-        String styleLbl = "🎙 " + MathStore.VOICE_LABELS[MathStore.getVoicePreset(getContext())] + " ▾";
-        if (homeTtsBtn != null) homeTtsBtn.setText(lbl);
-        if (quizTtsBtn != null) quizTtsBtn.setText(lbl);
-        if (homeVoiceStyleBtn != null) homeVoiceStyleBtn.setText(styleLbl);
-        if (quizVoiceStyleBtn != null) quizVoiceStyleBtn.setText(styleLbl);
+        refreshSettingsLabels();
     }
 
     private void updateTimerLabel() {
@@ -932,6 +1442,7 @@ final class MathPanel extends FrameLayout {
 
     void releaseResources() {
         handler.removeCallbacksAndMessages(null);
+        notebookBackdrop.setAnimating(false);
         if (tts != null) {
             tts.stop();
             tts.shutdown();
@@ -1015,6 +1526,10 @@ final class MathPanel extends FrameLayout {
             d.setColor(0xFFFEE2E2);
             d.setStroke(dp(2), 0xFFDC2626);
             cb.setTextColor(0xFF7F1D1D);
+        } else if (state == 3) { // exam selected
+            d.setColor(focused ? 0xFFFDE68A : 0xFFDBEAFE);
+            d.setStroke(dp(2), focused ? 0xFFD97706 : 0xFF2563EB);
+            cb.setTextColor(0xFF1E293B);
         } else {
             d.setColor(focused ? 0xFFFEF3C7 : 0xFFFFFFFF);
             d.setStroke(dp(focused ? 2 : 1), focused ? 0xFFD97706 : 0xFFCBD5E1);

@@ -101,4 +101,24 @@ public class MathBankTest {
         assertTrue(MathStore.isExamThresholdMet(3, e4, 105));
         assertTrue(MathStore.isExamThresholdMet(3, e4, 200));
     }
+
+    @Test
+    public void fruitCatalogProgressionAndCap() {
+        assertEquals(25, FruitCatalog.FRUITS.length);
+        assertEquals(0, FruitCatalog.countUnlocked(9));
+        assertEquals(1, FruitCatalog.countUnlocked(10));
+        assertEquals(25, FruitCatalog.countUnlocked(250));
+        assertEquals(25, FruitCatalog.countUnlocked(400));
+        assertEquals(7, FruitCatalog.remainingForNext(13));
+        assertEquals(0, FruitCatalog.remainingForNext(250));
+    }
+
+    @Test
+    public void grade2ConfigRules() {
+        GradeConfig cfg = GradeConfig.getActive();
+        assertEquals(2, cfg.grade);
+        assertFalse(cfg.hasNegativeMarking);
+        assertTrue(cfg.recommendAttemptAll);
+        assertEquals(60, cfg.defaultExamMinutes);
+    }
 }
