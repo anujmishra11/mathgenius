@@ -1,0 +1,42 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="160dp"
+    android:height="90dp"
+    android:viewportWidth="160"
+    android:viewportHeight="90">
+    <path android:pathData="M0,0h160v90h-160z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="80"
+                android:centerY="45"
+                android:gradientRadius="78"
+                android:type="radial">
+                <item android:color="#1E293B" android:offset="0.0" />
+                <item android:color="#0F172A" android:offset="0.7" />
+                <item android:color="#090D16" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Golden Olympiad Star & Compass Circle -->
+    <path
+        android:fillColor="#22F59E0B"
+        android:pathData="M80,10a35,35 0 1,0 0,70a35,35 0 1,0 0,-70z" />
+    <path android:pathData="M80,14L88.5,32.5L109,35L94,49.5L97.8,70L80,60L62.2,70L66,49.5L51,35L71.5,32.5Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="105"
+                android:endY="70"
+                android:startX="55"
+                android:startY="14"
+                android:type="linear">
+                <item android:color="#FDE68A" android:offset="0.0" />
+                <item android:color="#F59E0B" android:offset="0.55" />
+                <item android:color="#B45309" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Plus & Multiply accent inside star -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M78,34h4v18h-4zM71,41h18v4h-18z" />
+</vector>
