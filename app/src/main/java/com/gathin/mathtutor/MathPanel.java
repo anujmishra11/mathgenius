@@ -259,11 +259,15 @@ final class MathPanel extends FrameLayout {
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
         root.setPadding(dp(48), dp(28), dp(48), dp(28));
 
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setClipChildren(false);
+        card.setClipToPadding(false);
         card.setPadding(dp(34), dp(28), dp(34), dp(28));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xEE132A23);
@@ -277,6 +281,8 @@ final class MathPanel extends FrameLayout {
 
         LinearLayout right = new LinearLayout(c);
         right.setOrientation(LinearLayout.VERTICAL);
+        right.setClipChildren(false);
+        right.setClipToPadding(false);
 
         welcomeTitle = makeText(26, 0xFFFAF7F0, true);
         welcomeTitle.setTypeface(Typeface.create("serif", Typeface.BOLD));
@@ -300,6 +306,8 @@ final class MathPanel extends FrameLayout {
 
         LinearLayout btns = new LinearLayout(c);
         btns.setOrientation(LinearLayout.HORIZONTAL);
+        btns.setClipChildren(false);
+        btns.setClipToPadding(false);
         welcomeStartBtn = makePrimaryPill("▶ Continue Adventure", v -> startDailyAdventure());
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         slp.rightMargin = dp(12);
@@ -712,11 +720,15 @@ final class MathPanel extends FrameLayout {
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER);
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
         root.setPadding(dp(48), dp(32), dp(48), dp(32));
 
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setClipChildren(false);
+        card.setClipToPadding(false);
         card.setPadding(dp(34), dp(22), dp(34), dp(22));
         card.setElevation(dp(12));
         GradientDrawable bg = new GradientDrawable(
@@ -1110,6 +1122,8 @@ final class MathPanel extends FrameLayout {
 
         LinearLayout btns = new LinearLayout(c);
         btns.setOrientation(LinearLayout.HORIZONTAL);
+        btns.setClipChildren(false);
+        btns.setClipToPadding(false);
         btns.setGravity(Gravity.END);
         btns.setPadding(0, dp(12), 0, 0);
 

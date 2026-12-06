@@ -206,7 +206,20 @@ final class MathStore {
     }
 
     static Set<String> getSolvedIds(Context c) {
-        return new HashSet<>(prefs(c).getStringSet("solved_ids", Collections.emptySet()));
+        SharedPreferences p = prefs(c);
+        if (!p.getBoolean("migrated_seen_to_solved_v1", false)) {
+            Set<String> seen = p.getStringSet("seen_ids", Collections.emptySet());
+            Set<String> existingSolved = p.getStringSet("solved_ids", Collections.emptySet());
+            if (!seen.isEmpty() && existingSolved.isEmpty()) {
+                p.edit()
+                        .putStringSet("solved_ids", new HashSet<>(seen))
+                        .putBoolean("migrated_seen_to_solved_v1", true)
+                        .apply();
+            } else {
+                p.edit().putBoolean("migrated_seen_to_solved_v1", true).apply();
+            }
+        }
+        return new HashSet<>(p.getStringSet("solved_ids", Collections.emptySet()));
     }
 
     static void markSolved(Context c, String id) {
