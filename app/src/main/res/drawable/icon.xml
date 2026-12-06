@@ -4,39 +4,91 @@
     android:height="90dp"
     android:viewportWidth="160"
     android:viewportHeight="90">
+
+    <!-- Warm Chalkboard Backdrop -->
     <path android:pathData="M0,0h160v90h-160z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:centerX="80"
-                android:centerY="45"
-                android:gradientRadius="78"
+                android:centerY="48"
+                android:gradientRadius="88"
                 android:type="radial">
-                <item android:color="#1E293B" android:offset="0.0" />
-                <item android:color="#0F172A" android:offset="0.7" />
-                <item android:color="#090D16" android:offset="1.0" />
+                <item android:color="#1A3A32" android:offset="0.0" />
+                <item android:color="#102822" android:offset="0.7" />
+                <item android:color="#091815" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <!-- Golden Olympiad Star & Compass Circle -->
+
+    <!-- Soft glow behind notebook -->
     <path
-        android:fillColor="#22F59E0B"
-        android:pathData="M80,10a35,35 0 1,0 0,70a35,35 0 1,0 0,-70z" />
-    <path android:pathData="M80,14L88.5,32.5L109,35L94,49.5L97.8,70L80,60L62.2,70L66,49.5L51,35L71.5,32.5Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:endX="105"
-                android:endY="70"
-                android:startX="55"
-                android:startY="14"
-                android:type="linear">
-                <item android:color="#FDE68A" android:offset="0.0" />
-                <item android:color="#F59E0B" android:offset="0.55" />
-                <item android:color="#B45309" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Plus & Multiply accent inside star -->
+        android:fillColor="#18FBBF24"
+        android:pathData="M80,14a36,36 0 1,0 0,72a36,36 0 1,0 0,-72z" />
+
+    <!-- Notebook Cover (warm amber/terracotta backing) -->
     <path
-        android:fillColor="#0F172A"
-        android:pathData="M78,34h4v18h-4zM71,41h18v4h-18z" />
+        android:fillColor="#D97706"
+        android:pathData="M48,26 L112,26 Q116,26 116,30 L116,74 Q116,78 112,78 L48,78 Q44,78 44,74 L44,30 Q44,26 48,26 Z" />
+
+    <!-- Cream Notebook Page -->
+    <path
+        android:fillColor="#FAF7F0"
+        android:pathData="M50,24 L110,24 Q113,24 113,27 L113,71 Q113,74 110,74 L50,74 Q47,74 47,71 L47,27 Q47,24 50,24 Z" />
+
+    <!-- Red margin line & ruled lines -->
+    <path
+        android:fillColor="#FCA5A5"
+        android:pathData="M58,24h1.5v50h-1.5z" />
+    <path
+        android:fillColor="#CBD5E1"
+        android:pathData="M49,36h62v1h-62zM49,45h62v1h-62zM49,54h62v1h-62zM49,63h62v1h-62z" />
+
+    <!-- Spiral rings on left spine -->
+    <path
+        android:fillColor="#475569"
+        android:pathData="M42,30h7v2.5h-7zM42,39h7v2.5h-7zM42,48h7v2.5h-7zM42,57h7v2.5h-7zM42,66h7v2.5h-7z" />
+
+    <!-- Jumping Motion Arcs / Sparkles -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#66FDE68A"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:pathData="M34,36 Q38,24 46,24" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#6638BDF8"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:pathData="M114,24 Q122,22 126,34" />
+
+    <!-- Jumping '+' (Coral Red, top-left) -->
+    <path
+        android:fillColor="#FB7185"
+        android:pathData="M30,18h4v12h-4zM26,22h12v4h-12z" />
+
+    <!-- Jumping '−' (Sky Blue, top-center-left, tilted) -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M57,12 L69,9 L70,13 L58,16 Z" />
+
+    <!-- Jumping '×' (Emerald Green, top-center-right) -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M86,10 L90,14 L94,10 L96.5,12.5 L92.5,16.5 L96.5,20.5 L94,23 L90,19 L86,23 L83.5,20.5 L87.5,16.5 L83.5,12.5 Z" />
+
+    <!-- Jumping '÷' (Amber Gold, top-right) -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M118,19h12v3.5h-12zM122.5,13a2,2 0 1,0 3,0a2,2 0 1,0 -3,0zM122.5,26a2,2 0 1,0 3,0a2,2 0 1,0 -3,0z" />
+
+    <!-- Jumping '=' (Violet, bottom-right) -->
+    <path
+        android:fillColor="#C084FC"
+        android:pathData="M122,48h11v3.2h-11zM122,54.5h11v3.2h-11z" />
+
+    <!-- Pencil / Doodle on page -->
+    <path
+        android:fillColor="#0F766E"
+        android:pathData="M65,40h28v2.5h-28zM65,49h20v2.5h-20z" />
 </vector>

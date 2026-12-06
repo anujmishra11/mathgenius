@@ -46,6 +46,7 @@ final class MathStore {
     };
 
     static final int[] EXAM_DURATION_OPTIONS = {30, 45, 60, 75, 90};
+    static final int[] EXAM_UNLOCK_THRESHOLDS = {20, 40, 70, 100};
     private static final float[] TEXT_SCALES = {0.85f, 0.93f, 1.0f, 1.12f, 1.25f};
 
     private static final String PREFS = "math_tutor_prefs_v1";
@@ -156,5 +157,77 @@ final class MathStore {
             seen.remove(q.id);
         }
         prefs(c).edit().putStringSet("seen_ids", seen).apply();
+    }
+
+    static int getMinSectionSolved(int[] perSectionSolved) {
+        if (perSectionSolved == null || perSectionSolved.length == 0) return 0;
+        int min = Integer.MAX_VALUE;
+        for (int v : perSectionSolved) {
+            if (v < min) min = v;
+        }
+        return min;
+    }
+
+    static boolean isExamThresholdMet(int examIdx, int[] perSectionSolved, int minSectionSize) {
+        if (examIdx < 0 || examIdx >= EXAM_UNLOCK_THRESHOLDS.length) return true;
+        int req = Math.min(EXAM_UNLOCK_THRESHOLDS[examIdx], Math.max(1, minSectionSize));
+        return getMinSectionSolved(perSectionSolved) >= req;
+    }
+
+    static int getLowestSectionSolved(Context c) {
+        int[] counts = new int[6];
+        for (int t = 0; t < 6; t++) {
+            counts[t] = countSeenInPool(c, MathBank.getTopicQuestions(t));
+        }
+        return getMinSectionSolved(counts);
+    }
+
+    static int getExamRequiredSolved(int examIdx) {
+        if (examIdx < 0 || examIdx >= EXAM_UNLOCK_THRESHOLDS.length) return 0;
+        int minSize = Integer.MAX_VALUE;
+        for (int t = 0; t < 6; t++) {
+            minSize = Math.min(minSize, MathBank.getTopicQuestions(t).size());
+        }
+        return Math.min(EXAM_UNLOCK_THRESHOLDS[examIdx], Math.max(1, minSize));
+    }
+
+    /**
+     * Checks whether Mock Exam 0..3 is unlocked.
+     * Uses sticky persistence so once an exam unlocks, growing the question bank later (e.g. 105 -> 200)
+     * never re-locks an already-earned exam. Quick Sprint (examIdx == 4) is always unlocked.
+     */
+    static boolean isExamUnlocked(Context c, int examIdx) {
+        if (examIdx < 0 || examIdx >= EXAM_UNLOCK_THRESHOLDS.length) return true;
+        String key = "exam_unlocked_" + examIdx;
+        if (prefs(c).getBoolean(key, false)) return true;
+
+        int[] counts = new int[6];
+        int minSize = Integer.MAX_VALUE;
+        for (int t = 0; t < 6; t++) {
+            List<MathQuestion> pool = MathBank.getTopicQuestions(t);
+            counts[t] = countSeenInPool(c, pool);
+            minSize = Math.min(minSize, pool.size());
+        }
+        if (isExamThresholdMet(examIdx, counts, minSize)) {
+            prefs(c).edit().putBoolean(key, true).apply();
+            return true;
+        }
+        return false;
+    }
+
+    static Set<String> getSprintSeenIds(Context c) {
+        return new HashSet<>(prefs(c).getStringSet("sprint_seen_ids", Collections.emptySet()));
+    }
+
+    static void recordSprintSeen(Context c, List<MathQuestion> qs, int nonExamPoolSize) {
+        if (qs == null || qs.isEmpty()) return;
+        Set<String> seen = getSprintSeenIds(c);
+        if (seen.size() + qs.size() >= Math.max(20, nonExamPoolSize - 5)) {
+            seen.clear();
+        }
+        for (MathQuestion q : qs) {
+            seen.add(q.id);
+        }
+        prefs(c).edit().putStringSet("sprint_seen_ids", seen).apply();
     }
 }

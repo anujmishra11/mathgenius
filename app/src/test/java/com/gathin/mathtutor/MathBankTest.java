@@ -64,4 +64,41 @@ public class MathBankTest {
             assertEquals(8, c5);
         }
     }
+
+    @Test
+    public void quickSprintExcludesMockExamQuestionsAndRotates() {
+        Set<String> examIds = MathBank.getMockExamQuestionIds();
+        assertEquals(96, examIds.size());
+        java.util.Random rng = new java.util.Random(42L);
+        Set<String> seenSprint = new HashSet<>();
+        List<MathQuestion> first = MathBank.buildQuickSprint(seenSprint, rng);
+        assertEquals(10, first.size());
+        for (MathQuestion q : first) {
+            assertFalse("Sprint must exclude mock exam Q " + q.id, examIds.contains(q.id));
+            seenSprint.add(q.id);
+        }
+        List<MathQuestion> second = MathBank.buildQuickSprint(seenSprint, rng);
+        assertEquals(10, second.size());
+        for (MathQuestion q : second) {
+            assertFalse("Sprint must rotate away from recent Q " + q.id, seenSprint.contains(q.id));
+        }
+    }
+
+    @Test
+    public void examUnlockThresholdsRequireAllSixSections() {
+        int[] low = {25, 30, 19, 40, 50, 60};
+        assertFalse(MathStore.isExamThresholdMet(0, low, 105));
+        int[] e1 = {20, 20, 20, 20, 20, 20};
+        assertTrue(MathStore.isExamThresholdMet(0, e1, 105));
+        assertFalse(MathStore.isExamThresholdMet(1, e1, 105));
+        int[] e2 = {40, 40, 40, 40, 40, 40};
+        assertTrue(MathStore.isExamThresholdMet(1, e2, 105));
+        assertFalse(MathStore.isExamThresholdMet(2, e2, 105));
+        int[] e3 = {70, 70, 70, 70, 70, 70};
+        assertTrue(MathStore.isExamThresholdMet(2, e3, 105));
+        assertFalse(MathStore.isExamThresholdMet(3, e3, 105));
+        int[] e4 = {100, 100, 100, 100, 100, 100};
+        assertTrue(MathStore.isExamThresholdMet(3, e4, 105));
+        assertTrue(MathStore.isExamThresholdMet(3, e4, 200));
+    }
 }

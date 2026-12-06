@@ -52,7 +52,9 @@ final class MathPanel extends FrameLayout {
     private TextView homeIncBtn;
     private final LinearLayout[] topicCards = new LinearLayout[6];
     private final TextView[] topicSubs = new TextView[6];
+    private final View[] topicBars = new View[6];
     private final TextView[] examBtns = new TextView[5]; // 4 Full Exams + 1 Quick 15m
+    private TextView lockNoticeBanner;
 
     // Quiz views
     private LinearLayout quizLayer;
@@ -73,6 +75,7 @@ final class MathPanel extends FrameLayout {
     private final TextView[] choiceBtns = new TextView[5];
     private LinearLayout explainCard;
     private TextView explainTitle;
+    private MathDiagramView explainDiagramView;
     private TextView explainBody;
     private TextView nextBtn;
 
@@ -118,7 +121,7 @@ final class MathPanel extends FrameLayout {
         super(context);
         GradientDrawable bg = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF090D16, 0xFF0F172A, 0xFF111827}
+                new int[]{0xFF0E211C, 0xFF15322A, 0xFF0A1915}
         );
         setBackground(bg);
 
@@ -165,7 +168,9 @@ final class MathPanel extends FrameLayout {
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(0, 0, 0, dp(16));
 
-        TextView brand = makeText(24, Color.WHITE, true);
+        TextView brand = makeText(25, 0xFFFAF7F0, true);
+        brand.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        brand.setLetterSpacing(0.02f);
         brand.setText("🦘 Math Genius");
         top.addView(brand);
 
@@ -204,7 +209,8 @@ final class MathPanel extends FrameLayout {
         root.addView(top, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
         // Section Label: Practice
-        TextView pracLbl = makeText(12, 0xFF94A3B8, true);
+        TextView pracLbl = makeText(12, 0xFFA7C4BC, true);
+        pracLbl.setLetterSpacing(0.06f);
         pracLbl.setText("PRACTICE BY TOPIC (GRADE 2 · 105 PROBLEMS EACH)");
         pracLbl.setPadding(0, 0, 0, dp(8));
         root.addView(pracLbl);
@@ -221,25 +227,40 @@ final class MathPanel extends FrameLayout {
                 final int topic = r * 3 + col;
                 LinearLayout card = new LinearLayout(c);
                 card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding(dp(18), dp(14), dp(18), dp(14));
+                card.setPadding(dp(18), dp(12), dp(18), dp(12));
                 card.setFocusable(true);
                 card.setFocusableInTouchMode(true);
                 card.setClickable(true);
 
-                TextView tTitle = makeText(16, Color.WHITE, true);
+                TextView tTitle = makeText(16, 0xFFFAF7F0, true);
                 tTitle.setText(MathStore.TOPIC_ICONS[topic] + "  " + MathStore.TOPIC_TITLES[topic]);
                 card.addView(tTitle);
 
-                TextView tSub = makeText(12, 0xFF94A3B8, false);
-                tSub.setPadding(0, dp(6), 0, 0);
+                TextView tSub = makeText(12, 0xFFB8D4CC, false);
+                tSub.setPadding(0, dp(5), 0, dp(6));
                 card.addView(tSub);
                 topicSubs[topic] = tSub;
+
+                // Mini progress bar
+                FrameLayout barTrack = new FrameLayout(c);
+                GradientDrawable trackBg = new GradientDrawable();
+                trackBg.setCornerRadius(dp(4));
+                trackBg.setColor(0x33FFFFFF);
+                barTrack.setBackground(trackBg);
+                View barFill = new View(c);
+                GradientDrawable fillBg = new GradientDrawable();
+                fillBg.setCornerRadius(dp(4));
+                fillBg.setColor(MathStore.TOPIC_ACCENTS[topic]);
+                barFill.setBackground(fillBg);
+                barTrack.addView(barFill, new FrameLayout.LayoutParams(0, dp(5)));
+                card.addView(barTrack, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(5)));
+                topicBars[topic] = barFill;
 
                 styleTopicCard(card, topic, false);
                 card.setOnFocusChangeListener((v, hasFocus) -> styleTopicCard(card, topic, hasFocus));
                 card.setOnClickListener(v -> startPractice(topic));
 
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(86), 1f);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(90), 1f);
                 if (col < 2) clp.rightMargin = dp(12);
                 row.addView(card, clp);
                 topicCards[topic] = card;
@@ -248,8 +269,9 @@ final class MathPanel extends FrameLayout {
         }
 
         // Mock Exams Section
-        TextView examLbl = makeText(12, 0xFF94A3B8, true);
-        examLbl.setText("MOCK EXAMS (24 Qs · 96 PTS MAX · NO NEGATIVE MARKING)");
+        TextView examLbl = makeText(12, 0xFFA7C4BC, true);
+        examLbl.setLetterSpacing(0.06f);
+        examLbl.setText("MOCK EXAMS (24 Qs · 96 PTS MAX) & QUICK SPRINT (RANDOM NON-EXAM)");
         examLbl.setPadding(0, dp(6), 0, dp(8));
         root.addView(examLbl);
 
@@ -259,13 +281,26 @@ final class MathPanel extends FrameLayout {
             final int eIdx = i;
             TextView eb = makePill("", v -> startExam(eIdx));
             eb.setGravity(Gravity.CENTER);
-            eb.setPadding(dp(12), dp(12), dp(12), dp(12));
+            eb.setPadding(dp(10), dp(10), dp(10), dp(10));
             LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
             if (i < 4) elp.rightMargin = dp(10);
             examRow.addView(eb, elp);
             examBtns[i] = eb;
         }
         root.addView(examRow, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        lockNoticeBanner = makeText(13, 0xFFFDE68A, true);
+        lockNoticeBanner.setGravity(Gravity.CENTER);
+        lockNoticeBanner.setPadding(dp(14), dp(7), dp(14), dp(7));
+        GradientDrawable lbg = new GradientDrawable();
+        lbg.setCornerRadius(dp(10));
+        lbg.setColor(0x33F59E0B);
+        lbg.setStroke(dp(1), 0x88F59E0B);
+        lockNoticeBanner.setBackground(lbg);
+        lockNoticeBanner.setVisibility(View.GONE);
+        LinearLayout.LayoutParams lblp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        lblp.topMargin = dp(10);
+        root.addView(lockNoticeBanner, lblp);
         return root;
     }
 
@@ -321,22 +356,28 @@ final class MathPanel extends FrameLayout {
 
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(24), dp(18), dp(24), dp(18));
+        card.setPadding(dp(26), dp(18), dp(26), dp(18));
         GradientDrawable cbg = new GradientDrawable();
-        cbg.setColor(0xDD1E293B);
+        cbg.setColor(0xFFFAF7F0); // Warm cream contest paper
         cbg.setCornerRadius(dp(18));
-        cbg.setStroke(dp(1), 0x33FFFFFF);
+        cbg.setStroke(dp(2), 0xFFD6CEBF);
         card.setBackground(cbg);
 
-        // Visual Diagram
+        // Visual Diagram inside chalkboard inset
         diagramView = new MathDiagramView(c);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(440), dp(156));
+        GradientDrawable diagBg = new GradientDrawable();
+        diagBg.setColor(0xFF132621);
+        diagBg.setCornerRadius(dp(12));
+        diagBg.setStroke(dp(1), 0xFF284B42);
+        diagramView.setBackground(diagBg);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(440), dp(152));
         dlp.gravity = Gravity.CENTER_HORIZONTAL;
         dlp.bottomMargin = dp(10);
         card.addView(diagramView, dlp);
 
-        // Prompt
-        promptView = makeText(18, Color.WHITE, true);
+        // Prompt in editorial serif ink
+        promptView = makeText(18, 0xFF1E293B, true);
+        promptView.setTypeface(Typeface.create("serif", Typeface.BOLD));
         promptView.setSingleLine(false);
         promptView.setMaxLines(4);
         promptView.setPadding(0, 0, 0, dp(10));
@@ -363,13 +404,13 @@ final class MathPanel extends FrameLayout {
         hintRow.addView(hint2Btn);
         card.addView(hintRow);
 
-        hintBox = makeText(14, 0xFFFDE68A, false);
+        hintBox = makeText(14, 0xFF78350F, true);
         hintBox.setPadding(dp(14), dp(10), dp(14), dp(10));
         hintBox.setSingleLine(false);
         GradientDrawable hbg = new GradientDrawable();
         hbg.setCornerRadius(dp(10));
-        hbg.setColor(0x33F59E0B);
-        hbg.setStroke(dp(1), 0x66F59E0B);
+        hbg.setColor(0xFFFEF3C7);
+        hbg.setStroke(dp(1), 0xFFF59E0B);
         hintBox.setBackground(hbg);
         LinearLayout.LayoutParams hblp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         hblp.bottomMargin = dp(10);
@@ -387,7 +428,7 @@ final class MathPanel extends FrameLayout {
 
         for (int i = 0; i < 5; i++) {
             final int idx = i;
-            TextView cb = makeText(15, Color.WHITE, true);
+            TextView cb = makeText(15, 0xFF1E293B, true);
             cb.setSingleLine(false);
             cb.setMaxLines(2);
             cb.setEllipsize(TextUtils.TruncateAt.END);
@@ -417,22 +458,34 @@ final class MathPanel extends FrameLayout {
         card.addView(row1, r1lp);
         card.addView(row2, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        // Step-by-Step Explanation Card
+        // Step-by-Step + Visual Explanation Card
         explainCard = new LinearLayout(c);
         explainCard.setOrientation(LinearLayout.VERTICAL);
         explainCard.setPadding(dp(16), dp(12), dp(16), dp(12));
         GradientDrawable ebg = new GradientDrawable();
         ebg.setCornerRadius(dp(12));
-        ebg.setColor(0xEE0F172A);
-        ebg.setStroke(dp(1), 0x5538BDF8);
+        ebg.setColor(0xFFEEF6F3);
+        ebg.setStroke(dp(1), 0xFF0D9488);
         explainCard.setBackground(ebg);
         LinearLayout.LayoutParams eclp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         eclp.topMargin = dp(12);
 
-        explainTitle = makeText(15, 0xFF34D399, true);
+        explainTitle = makeText(15, 0xFF065F46, true);
         explainCard.addView(explainTitle);
 
-        explainBody = makeText(14, 0xFFE2E8F0, false);
+        explainDiagramView = new MathDiagramView(c);
+        GradientDrawable edbg = new GradientDrawable();
+        edbg.setColor(0xFF132621);
+        edbg.setCornerRadius(dp(10));
+        edbg.setStroke(dp(1), 0xFF284B42);
+        explainDiagramView.setBackground(edbg);
+        LinearLayout.LayoutParams edlp = new LinearLayout.LayoutParams(dp(440), dp(112));
+        edlp.gravity = Gravity.CENTER_HORIZONTAL;
+        edlp.topMargin = dp(8);
+        edlp.bottomMargin = dp(6);
+        explainCard.addView(explainDiagramView, edlp);
+
+        explainBody = makeText(14, 0xFF1E293B, false);
         explainBody.setSingleLine(false);
         explainBody.setPadding(0, dp(4), 0, dp(10));
         explainCard.addView(explainBody);
@@ -463,12 +516,13 @@ final class MathPanel extends FrameLayout {
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(dp(34), dp(28), dp(34), dp(28));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xEE1E293B);
+        bg.setColor(0xEE17362E);
         bg.setCornerRadius(dp(22));
-        bg.setStroke(dp(1), 0x55F59E0B);
+        bg.setStroke(dp(2), 0x88F59E0B);
         card.setBackground(bg);
 
-        resTitle = makeText(24, Color.WHITE, true);
+        resTitle = makeText(24, 0xFFFAF7F0, true);
+        resTitle.setTypeface(Typeface.create("serif", Typeface.BOLD));
         card.addView(resTitle);
 
         resScore = makeText(34, 0xFFFBBF24, true);
@@ -523,18 +577,42 @@ final class MathPanel extends FrameLayout {
         updateTtsButtons();
         updateScaleButtons();
 
+        lockNoticeBanner.setVisibility(View.GONE);
+        int lowestSolved = MathStore.getLowestSectionSolved(getContext());
+
         for (int t = 0; t < 6; t++) {
             List<MathQuestion> pool = MathBank.getTopicQuestions(t);
             int seen = MathStore.countSeenInPool(getContext(), pool);
             topicSubs[t].setText(seen + " / " + pool.size() + " solved");
+            final int fSeen = seen;
+            final int fTotal = Math.max(1, pool.size());
+            final View bar = topicBars[t];
+            bar.post(() -> {
+                View parent = (View) bar.getParent();
+                if (parent != null && parent.getWidth() > 0) {
+                    int fillW = Math.round(parent.getWidth() * Math.min(1f, (float) fSeen / fTotal));
+                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
+                    lp.width = fillW;
+                    bar.setLayoutParams(lp);
+                }
+            });
         }
 
         for (int e = 0; e < 4; e++) {
-            int best = MathStore.getBestExamScore(getContext(), e);
-            examBtns[e].setText("Exam " + (e + 1) + "\n" + (best >= 0 ? best + "/96 pts" : "24 Qs"));
+            boolean unlocked = MathStore.isExamUnlocked(getContext(), e);
+            int req = MathStore.getExamRequiredSolved(e);
+            if (!unlocked) {
+                examBtns[e].setText("🔒 Exam " + (e + 1) + "\nNeed " + req + "/sec (" + lowestSolved + ")");
+                examBtns[e].setAlpha(0.65f);
+            } else {
+                int best = MathStore.getBestExamScore(getContext(), e);
+                examBtns[e].setText("Exam " + (e + 1) + "\n" + (best >= 0 ? best + "/96 pts" : "24 Qs"));
+                examBtns[e].setAlpha(1.0f);
+            }
         }
         int bestSprint = MathStore.getBestExamScore(getContext(), 4);
         examBtns[4].setText("⚡ Quick 15m\n" + (bestSprint >= 0 ? bestSprint + " pts" : "10 Qs"));
+        examBtns[4].setAlpha(1.0f);
 
         topicCards[0].post(topicCards[0]::requestFocus);
     }
@@ -548,11 +626,23 @@ final class MathPanel extends FrameLayout {
     }
 
     private void startExam(int examIdx) {
+        if (examIdx < 4 && !MathStore.isExamUnlocked(getContext(), examIdx)) {
+            int req = MathStore.getExamRequiredSolved(examIdx);
+            int lowest = MathStore.getLowestSectionSolved(getContext());
+            String msg = "🔒 Solve at least " + req + " questions in all 6 sections to unlock Exam "
+                    + (examIdx + 1) + " (lowest section: " + lowest + "/" + req + ")";
+            lockNoticeBanner.setText(msg);
+            lockNoticeBanner.setVisibility(View.VISIBLE);
+            if (MathStore.isTtsEnabled(getContext())) speak(msg);
+            return;
+        }
         isExamMode = true;
         isReviewMode = false;
         currentExamIdx = examIdx;
         if (examIdx == 4) {
-            sessionQs = MathBank.buildQuickSprint(MathStore.getSeenIds(getContext()), rng);
+            int nonExamPool = MathBank.getAllQuestions().size() - MathBank.getMockExamQuestionIds().size();
+            sessionQs = MathBank.buildQuickSprint(MathStore.getSprintSeenIds(getContext()), rng);
+            MathStore.recordSprintSeen(getContext(), sessionQs, nonExamPool);
             remainingSec = 15 * 60;
         } else {
             sessionQs = MathBank.buildMockExam(examIdx);
@@ -657,7 +747,10 @@ final class MathPanel extends FrameLayout {
         if (answeredCurrent) return;
         answeredCurrent = true;
         MathQuestion q = sessionQs.get(qIdx);
-        MathStore.markSeen(getContext(), q.id);
+        // Only section practice counts toward the 6-section exam unlock progress
+        if (!isExamMode && !isReviewMode) {
+            MathStore.markSeen(getContext(), q.id);
+        }
 
         boolean correct = (idx == q.correctIdx);
         if (correct) {
@@ -683,7 +776,8 @@ final class MathPanel extends FrameLayout {
         }
 
         explainTitle.setText(correct ? "✓ Correct! (+" + q.points + " pts)" : "✕ Not quite — Correct: " + (char) ('A' + q.correctIdx));
-        explainTitle.setTextColor(correct ? 0xFF34D399 : 0xFFF87171);
+        explainTitle.setTextColor(correct ? 0xFF065F46 : 0xFFB91C1C);
+        explainDiagramView.bindExplain(q);
         explainBody.setText("Step-by-step: " + q.explanation);
         explainCard.setVisibility(View.VISIBLE);
         nextBtn.post(nextBtn::requestFocus);
@@ -853,7 +947,7 @@ final class MathPanel extends FrameLayout {
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, baseSp * MathStore.getTextScale(getContext()));
         tv.setTextColor(color);
         tv.setIncludeFontPadding(false);
-        if (bold) tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTypeface(Typeface.create("sans-serif-medium", bold ? Typeface.BOLD : Typeface.NORMAL));
         scaledViews.add(tv);
         scaledBaseSp.add(baseSp);
         return tv;
@@ -888,8 +982,8 @@ final class MathPanel extends FrameLayout {
     private void stylePill(TextView tv, boolean focused) {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(12));
-        d.setColor(focused ? 0xFF334155 : 0xFF1E293B);
-        d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : 0x33FFFFFF);
+        d.setColor(focused ? 0xFF285549 : 0xFF17362E);
+        d.setStroke(dp(focused ? 2 : 1), focused ? 0xFFFBBF24 : 0x44FFFFFF);
         tv.setBackground(d);
     }
 
@@ -897,7 +991,7 @@ final class MathPanel extends FrameLayout {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(12));
         d.setColor(focused ? 0xFFFCD34D : 0xFFF59E0B);
-        d.setStroke(dp(focused ? 2 : 0), Color.WHITE);
+        d.setStroke(dp(focused ? 2 : 0), 0xFF1E293B);
         tv.setBackground(d);
     }
 
@@ -905,8 +999,8 @@ final class MathPanel extends FrameLayout {
         int accent = MathStore.TOPIC_ACCENTS[topic];
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(16));
-        d.setColor(focused ? 0xFF1E3A5F : 0xCC1E293B);
-        d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : (accent & 0x55FFFFFF));
+        d.setColor(focused ? 0xFF214A3F : 0xE617362E);
+        d.setStroke(dp(focused ? 2 : 1), focused ? 0xFFFBBF24 : (accent & 0x88FFFFFF));
         card.setBackground(d);
     }
 
@@ -914,14 +1008,17 @@ final class MathPanel extends FrameLayout {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(12));
         if (state == 1) { // correct
-            d.setColor(0xCC065F46);
-            d.setStroke(dp(2), 0xFF34D399);
+            d.setColor(0xFFDCFCE7);
+            d.setStroke(dp(2), 0xFF16A34A);
+            cb.setTextColor(0xFF14532D);
         } else if (state == 2) { // wrong
-            d.setColor(0xCC7F1D1D);
-            d.setStroke(dp(2), 0xFFF87171);
+            d.setColor(0xFFFEE2E2);
+            d.setStroke(dp(2), 0xFFDC2626);
+            cb.setTextColor(0xFF7F1D1D);
         } else {
-            d.setColor(focused ? 0xFF1E3A5F : 0xFF0F172A);
-            d.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : 0x44FFFFFF);
+            d.setColor(focused ? 0xFFFEF3C7 : 0xFFFFFFFF);
+            d.setStroke(dp(focused ? 2 : 1), focused ? 0xFFD97706 : 0xFFCBD5E1);
+            cb.setTextColor(0xFF1E293B);
         }
         cb.setBackground(d);
     }

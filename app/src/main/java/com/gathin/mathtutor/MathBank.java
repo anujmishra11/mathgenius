@@ -2,6 +2,7 @@ package com.gathin.mathtutor;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Random;
@@ -88,17 +89,37 @@ final class MathBank {
     }
 
     /**
-     * Builds a 10-question Quick 15-min Sprint (4 x 3-pt, 3 x 4-pt, 3 x 5-pt), prioritizing unseen questions.
+     * Returns all question IDs reserved for Mock Exams 1-4 so Quick Sprint stays disjoint.
      */
-    static List<MathQuestion> buildQuickSprint(Set<String> seenIds, Random rng) {
-        List<MathQuestion> all = new ArrayList<>(getAllQuestions());
+    static Set<String> getMockExamQuestionIds() {
+        Set<String> ids = new HashSet<>();
+        for (int e = 0; e < 4; e++) {
+            for (MathQuestion q : buildMockExam(e)) {
+                ids.add(q.id);
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Builds a 10-question Quick 15-min Sprint (4 x 3-pt, 3 x 4-pt, 3 x 5-pt)
+     * strictly outside Mock Exams 1-4, prioritizing unseen sprint questions.
+     */
+    static List<MathQuestion> buildQuickSprint(Set<String> sprintSeenIds, Random rng) {
+        Set<String> examIds = getMockExamQuestionIds();
+        List<MathQuestion> all = new ArrayList<>();
+        for (MathQuestion q : getAllQuestions()) {
+            if (!examIds.contains(q.id)) {
+                all.add(q);
+            }
+        }
         Collections.shuffle(all, rng);
         List<MathQuestion> p3 = new ArrayList<>(), p4 = new ArrayList<>(), p5 = new ArrayList<>();
-        // Unseen first
+        // Unseen in sprint first
         for (int pass = 0; pass < 2; pass++) {
             boolean wantSeen = (pass == 1);
             for (MathQuestion q : all) {
-                if (seenIds.contains(q.id) != wantSeen) continue;
+                if (sprintSeenIds.contains(q.id) != wantSeen) continue;
                 if (q.points == 3 && p3.size() < 4) p3.add(q);
                 else if (q.points == 4 && p4.size() < 3) p4.add(q);
                 else if (q.points == 5 && p5.size() < 3) p5.add(q);
