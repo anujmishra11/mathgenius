@@ -5,7 +5,7 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 
 /**
- * Main Leanback TV Activity for Math Tutor (Math Kangaroo Grade 2).
+ * Main Leanback TV Activity for Math Genius (Math Kangaroo Grade 2).
  */
 public final class MathActivity extends Activity {
 

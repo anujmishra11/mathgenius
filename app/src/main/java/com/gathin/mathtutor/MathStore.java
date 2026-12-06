@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Offline persistence for Math Tutor:
+ * Offline persistence for Math Genius:
  * - Exam timer duration (30..90 min in 15 min steps, default 60 min)
  * - 5-level text scale (A- / A+)
  * - Optional TTS read-aloud toggle

@@ -63,12 +63,11 @@ final class MathPanel extends FrameLayout {
     private TextView homeQuestBtn;
     private TextView homeGearBtn;
     private TextView examLbl;
-    private final LinearLayout[] topicCards = new LinearLayout[6];
-    private final TextView[] topicSubs = new TextView[6];
-    private final KingdomBadgeView[] topicKingdoms = new KingdomBadgeView[6];
-    private final View[] topicBars = new View[6];
+    private final WorldCardView[] worldCards = new WorldCardView[6];
     private final TextView[] examBtns = new TextView[5]; // 4 Full Exams + 1 Quick 15m
+    private LinearLayout resumeRow;
     private TextView resumeExamBtn;
+    private TextView resetSavedExamBtn;
     private TextView lockNoticeBanner;
 
     // Quiz views
@@ -395,61 +394,18 @@ final class MathPanel extends FrameLayout {
 
             for (int col = 0; col < 3; col++) {
                 final int topic = r * 3 + col;
-                LinearLayout card = new LinearLayout(c);
-                card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding(dp(16), dp(12), dp(16), dp(12));
-                card.setElevation(dp(4));
-                card.setFocusable(true);
-                card.setFocusableInTouchMode(true);
-                card.setClickable(true);
-
-                LinearLayout topRow = new LinearLayout(c);
-                topRow.setOrientation(LinearLayout.HORIZONTAL);
-                topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-                LinearLayout textCol = new LinearLayout(c);
-                textCol.setOrientation(LinearLayout.VERTICAL);
-                TextView tTitle = makeText(16, 0xFFFAF7F0, true);
-                tTitle.setText(MathStore.TOPIC_ICONS[topic] + "  " + MathStore.TOPIC_TITLES[topic]);
-                textCol.addView(tTitle);
-
-                TextView tSub = makeText(13, 0xFFB8D4CC, false);
-                tSub.setPadding(0, dp(4), 0, dp(6));
-                textCol.addView(tSub);
-                topicSubs[topic] = tSub;
-
-                topRow.addView(textCol, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
-
-                KingdomBadgeView kb = new KingdomBadgeView(c);
-                topRow.addView(kb, new LinearLayout.LayoutParams(dp(48), dp(46)));
-                topicKingdoms[topic] = kb;
-                card.addView(topRow);
-
-                FrameLayout barTrack = new FrameLayout(c);
-                GradientDrawable trackBg = new GradientDrawable();
-                trackBg.setCornerRadius(dp(4));
-                trackBg.setColor(0x33FFFFFF);
-                barTrack.setBackground(trackBg);
-                View barFill = new View(c);
-                GradientDrawable fillBg = new GradientDrawable();
-                fillBg.setCornerRadius(dp(4));
-                fillBg.setColor(MathStore.TOPIC_ACCENTS[topic]);
-                barFill.setBackground(fillBg);
-                barTrack.addView(barFill, new FrameLayout.LayoutParams(0, dp(5)));
-                card.addView(barTrack, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(5)));
-                topicBars[topic] = barFill;
-
-                styleTopicCard(card, topic, false);
+                WorldCardView card = new WorldCardView(c, topic);
+                card.setElevation(dp(5));
                 card.setOnFocusChangeListener((v, hasFocus) -> {
-                    styleTopicCard(card, topic, hasFocus);
+                    card.setCardFocused(hasFocus);
                     animateFocus(card, hasFocus);
                 });
                 card.setOnClickListener(v -> startPractice(topic));
 
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(96), 1f);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(104), 1f);
                 if (col < 2) clp.rightMargin = dp(12);
                 row.addView(card, clp);
-                topicCards[topic] = card;
+                worldCards[topic] = card;
             }
             root.addView(row, rlp);
         }
@@ -468,20 +424,37 @@ final class MathPanel extends FrameLayout {
             final int eIdx = i;
             TextView eb = makePill("", v -> startExam(eIdx));
             eb.setGravity(Gravity.CENTER);
-            eb.setPadding(dp(10), dp(10), dp(10), dp(10));
-            LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+            eb.setPadding(dp(10), dp(6), dp(10), dp(6));
+            LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(0, dp(54), 1f);
             if (i < 4) elp.rightMargin = dp(10);
             examRow.addView(eb, elp);
             examBtns[i] = eb;
         }
         root.addView(examRow, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
+        resumeRow = new LinearLayout(c);
+        resumeRow.setOrientation(LinearLayout.HORIZONTAL);
+        resumeRow.setClipChildren(false);
+        resumeRow.setClipToPadding(false);
+        resumeRow.setVisibility(View.GONE);
+
         resumeExamBtn = makePrimaryPill("", v -> resumeSavedExam());
         resumeExamBtn.setGravity(Gravity.CENTER);
-        resumeExamBtn.setVisibility(View.GONE);
+        LinearLayout.LayoutParams rblp = new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+        rblp.rightMargin = dp(10);
+        resumeRow.addView(resumeExamBtn, rblp);
+
+        resetSavedExamBtn = makePill("✕ Reset", v -> {
+            SessionManager.clearSavedExam(getContext());
+            resumeRow.setVisibility(View.GONE);
+            examBtns[4].post(examBtns[4]::requestFocus);
+        });
+        resetSavedExamBtn.setGravity(Gravity.CENTER);
+        resumeRow.addView(resetSavedExamBtn, new LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT));
+
         LinearLayout.LayoutParams relp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         relp.topMargin = dp(8);
-        root.addView(resumeExamBtn, relp);
+        root.addView(resumeRow, relp);
 
         lockNoticeBanner = makeText(13, 0xFFFDE68A, true);
         lockNoticeBanner.setGravity(Gravity.CENTER);
@@ -1313,34 +1286,22 @@ final class MathPanel extends FrameLayout {
         updateExamLabel();
         lockNoticeBanner.setVisibility(View.GONE);
 
+        float textScale = MathStore.getTextScale(getContext());
         for (int t = 0; t < 6; t++) {
             List<MathQuestion> pool = MathBank.getTopicQuestions(t);
             int solved = MathStore.countSolvedInPool(getContext(), pool);
-            topicKingdoms[t].bind(solved, pool.size(), MathStore.TOPIC_ACCENTS[t]);
-            topicSubs[t].setText(topicKingdoms[t].getKingdomTierName() + " · " + topicKingdoms[t].getPercent() + "% (" + solved + "/" + pool.size() + ")");
-            final int fSolved = solved;
-            final int fTotal = Math.max(1, pool.size());
-            final View bar = topicBars[t];
-            bar.post(() -> {
-                View parent = (View) bar.getParent();
-                if (parent != null && parent.getWidth() > 0) {
-                    int fillW = Math.round(parent.getWidth() * Math.min(1f, (float) fSolved / fTotal));
-                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
-                    lp.width = fillW;
-                    bar.setLayoutParams(lp);
-                }
-            });
+            worldCards[t].bind(solved, pool.size(), textScale);
         }
 
         updateExamButtons();
         if (SessionManager.hasSavedExam(getContext())) {
             resumeExamBtn.setText(SessionManager.getSavedExamSummary(getContext()));
-            resumeExamBtn.setVisibility(View.VISIBLE);
+            resumeRow.setVisibility(View.VISIBLE);
         } else {
-            resumeExamBtn.setVisibility(View.GONE);
+            resumeRow.setVisibility(View.GONE);
         }
 
-        topicCards[0].post(topicCards[0]::requestFocus);
+        worldCards[0].post(worldCards[0]::requestFocus);
     }
 
     private void updateExamButtons() {
@@ -1356,12 +1317,16 @@ final class MathPanel extends FrameLayout {
                 examBtns[e].setAlpha(0.65f);
             } else {
                 int best = MathStore.getBestExamScore(getContext(), e);
-                examBtns[e].setText("Exam " + (e + 1) + "\n" + (best >= 0 ? best + "/96 pts" : "24 Qs"));
+                examBtns[e].setText(showCond
+                        ? ("Exam " + (e + 1) + "\n" + (best >= 0 ? best + "/96 pts" : "24 Qs"))
+                        : ("Exam " + (e + 1) + (best >= 0 ? " · " + best + "/96" : "")));
                 examBtns[e].setAlpha(1.0f);
             }
         }
         int bestSprint = MathStore.getBestExamScore(getContext(), 4);
-        examBtns[4].setText("⚡ Quick 15m\n" + (bestSprint >= 0 ? bestSprint + " pts" : "10 Qs"));
+        examBtns[4].setText(showCond
+                ? ("⚡ Quick 15m\n" + (bestSprint >= 0 ? bestSprint + " pts" : "10 Qs"))
+                : "⚡ Quick 15m");
         examBtns[4].setAlpha(1.0f);
     }
 
@@ -1431,7 +1396,7 @@ final class MathPanel extends FrameLayout {
     private void resumeSavedExam() {
         SessionManager.SavedExam saved = SessionManager.loadSavedExam(getContext());
         if (saved == null) {
-            resumeExamBtn.setVisibility(View.GONE);
+            resumeRow.setVisibility(View.GONE);
             return;
         }
         isExamMode = true;
@@ -1870,6 +1835,10 @@ final class MathPanel extends FrameLayout {
         }
         diagramView.setTextScale(scale);
         explainDiagramView.setTextScale(scale);
+        for (int t = 0; t < 6; t++) {
+            List<MathQuestion> pool = MathBank.getTopicQuestions(t);
+            worldCards[t].bind(MathStore.countSolvedInPool(getContext(), pool), pool.size(), scale);
+        }
         updateScaleButtons();
     }
 
@@ -2038,19 +2007,6 @@ final class MathPanel extends FrameLayout {
         d.setCornerRadius(dp(12));
         d.setStroke(dp(focused ? 2 : 0), Color.WHITE);
         tv.setBackground(d);
-    }
-
-    private void styleTopicCard(LinearLayout card, int topic, boolean focused) {
-        int accent = MathStore.TOPIC_ACCENTS[topic];
-        int topTint = focused ? ((accent & 0x00FFFFFF) | 0x44000000) : ((accent & 0x00FFFFFF) | 0x26000000);
-        int botTint = focused ? 0xFF193E34 : 0xE6122B24;
-        GradientDrawable d = new GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                new int[]{topTint, botTint}
-        );
-        d.setCornerRadius(dp(18));
-        d.setStroke(dp(focused ? 3 : 1), focused ? 0xFFFBBF24 : (accent & 0x99FFFFFF));
-        card.setBackground(d);
     }
 
     private void styleChoice(TextView cb, int state, boolean focused) {
