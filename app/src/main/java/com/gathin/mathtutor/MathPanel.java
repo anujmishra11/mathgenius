@@ -61,6 +61,7 @@ final class MathPanel extends FrameLayout {
     private TextView homeDragonBtn;
     private TextView fruitBadge;
     private TextView homeQuestBtn;
+    private LinearLayout homeAstyBtn;
     private TextView homeGearBtn;
     private TextView examLbl;
     private final WorldCardView[] worldCards = new WorldCardView[6];
@@ -145,6 +146,9 @@ final class MathPanel extends FrameLayout {
     private TextView mysteryActionBtn;
     private boolean mysteryOpened = false;
 
+    private FrameLayout aboutOverlay;
+    private TextView aboutCloseBtn;
+
     // Session state
     private boolean isExamMode = false;
     private boolean isReviewMode = false;
@@ -201,6 +205,7 @@ final class MathPanel extends FrameLayout {
         fruitOverlay = buildFruitOverlay(context);
         examReviewOverlay = buildExamReviewOverlay(context);
         mysteryOverlay = buildMysteryOverlay(context);
+        aboutOverlay = buildAboutOverlay(context);
         particleView = new ParticleView(context);
 
         addView(notebookBackdrop, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -212,6 +217,7 @@ final class MathPanel extends FrameLayout {
         addView(fruitOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(examReviewOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(mysteryOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addView(aboutOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(particleView, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
 
         setClipChildren(false);
@@ -223,6 +229,10 @@ final class MathPanel extends FrameLayout {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+            if (aboutOverlay.getVisibility() == View.VISIBLE) {
+                closeAbout();
+                return true;
+            }
             if (mysteryOverlay.getVisibility() == View.VISIBLE) {
                 mysteryOverlay.setVisibility(View.GONE);
                 return true;
@@ -370,6 +380,10 @@ final class MathPanel extends FrameLayout {
 
         View flex = new View(c);
         top.addView(flex, new LinearLayout.LayoutParams(0, 1, 1f));
+
+        homeAstyBtn = buildAstyBadgeButton(c, v -> openAbout());
+        top.addView(homeAstyBtn);
+        addSpacer(top, 8);
 
         homeGearBtn = makePill("⚙️ Settings", v -> openSettings());
         top.addView(homeGearBtn);
@@ -1124,6 +1138,113 @@ final class MathPanel extends FrameLayout {
     }
 
     // -------------------------------------------------------------------------
+    // ASTY LABS ATTRIBUTION BADGE & ABOUT MODAL
+    // -------------------------------------------------------------------------
+    private LinearLayout buildAstyBadgeButton(Context c, OnClickListener onClick) {
+        LinearLayout pill = new LinearLayout(c);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setPadding(dp(10), dp(5), dp(12), dp(5));
+        pill.setElevation(dp(4));
+        pill.setFocusable(true);
+        pill.setFocusableInTouchMode(true);
+        pill.setClickable(true);
+
+        AstyLogoView logo = new AstyLogoView(c);
+        pill.addView(logo, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        addSpacer(pill, 6);
+
+        TextView lbl = makeText(12, 0xFFFAF7F0, true);
+        lbl.setText("Asty Labs");
+        pill.addView(lbl);
+
+        styleAstyPill(pill, false);
+        pill.setOnFocusChangeListener((v, hasFocus) -> {
+            styleAstyPill(pill, hasFocus);
+            animateFocus(pill, hasFocus);
+        });
+        pill.setOnClickListener(onClick);
+        return pill;
+    }
+
+    private void styleAstyPill(LinearLayout pill, boolean focused) {
+        GradientDrawable d = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                focused ? new int[]{0xFF2D6657, 0xFF1F4B3F} : new int[]{0xFF1A3D34, 0xFF132D26}
+        );
+        d.setCornerRadius(dp(12));
+        d.setStroke(dp(focused ? 2 : 1), focused ? 0xFFFBBF24 : 0x66FBBF24);
+        pill.setBackground(d);
+    }
+
+    private FrameLayout buildAboutOverlay(Context c) {
+        FrameLayout scrim = new FrameLayout(c);
+        scrim.setBackgroundColor(0xCC07110E);
+        scrim.setVisibility(View.GONE);
+        scrim.setClickable(true);
+
+        LinearLayout panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        panel.setPadding(dp(34), dp(26), dp(34), dp(26));
+        GradientDrawable pbg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF17382F, 0xFF0E231D}
+        );
+        pbg.setCornerRadius(dp(22));
+        pbg.setStroke(dp(2), 0xFFFBBF24);
+        panel.setBackground(pbg);
+
+        AstyLogoView logo = new AstyLogoView(c);
+        panel.addView(logo, new LinearLayout.LayoutParams(dp(64), dp(64)));
+
+        TextView appTitle = makeText(22, 0xFFFAF7F0, true);
+        appTitle.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        appTitle.setText("Math Genius · v1.0");
+        appTitle.setPadding(0, dp(10), 0, dp(4));
+        panel.addView(appTitle);
+
+        TextView maker = makeText(15, 0xFFFBBF24, true);
+        maker.setText("by Asty Labs  ·  astylabs.com");
+        maker.setPadding(0, 0, 0, dp(12));
+        panel.addView(maker);
+
+        TextView suite = makeText(13, 0xFFD1FAE5, false);
+        suite.setGravity(Gravity.CENTER);
+        suite.setSingleLine(false);
+        suite.setText("Asty Labs TV Family Suite\nMath Genius  ·  GeoGenius  ·  Parental Control\n\n100% Offline  ·  Zero Ads  ·  Zero Tracking");
+        suite.setPadding(dp(16), dp(12), dp(16), dp(12));
+        GradientDrawable sbg = new GradientDrawable();
+        sbg.setColor(0x22FFFFFF);
+        sbg.setCornerRadius(dp(12));
+        sbg.setStroke(dp(1), 0x33FFFFFF);
+        suite.setBackground(sbg);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        slp.bottomMargin = dp(18);
+        panel.addView(suite, slp);
+
+        aboutCloseBtn = makePrimaryPill("Close", v -> closeAbout());
+        panel.addView(aboutCloseBtn);
+
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(520), LayoutParams.WRAP_CONTENT);
+        flp.gravity = Gravity.CENTER;
+        scrim.addView(panel, flp);
+        return scrim;
+    }
+
+    private void openAbout() {
+        setBackgroundFocusBlocked(true);
+        aboutOverlay.setVisibility(View.VISIBLE);
+        aboutCloseBtn.post(aboutCloseBtn::requestFocus);
+    }
+
+    private void closeAbout() {
+        aboutOverlay.setVisibility(View.GONE);
+        setBackgroundFocusBlocked(false);
+        if (uiState == STATE_HOME) homeAstyBtn.post(homeAstyBtn::requestFocus);
+    }
+
+    // -------------------------------------------------------------------------
     // MYSTERY BOX OVERLAY
     // -------------------------------------------------------------------------
     private FrameLayout buildMysteryOverlay(Context c) {
@@ -1236,6 +1357,7 @@ final class MathPanel extends FrameLayout {
         fruitOverlay.setVisibility(View.GONE);
         examReviewOverlay.setVisibility(View.GONE);
         mysteryOverlay.setVisibility(View.GONE);
+        aboutOverlay.setVisibility(View.GONE);
 
         int totalSolved = MathStore.getTotalSolvedCount(getContext());
         int stage = MathStore.getDragonStage(totalSolved);
@@ -1276,6 +1398,7 @@ final class MathPanel extends FrameLayout {
         fruitOverlay.setVisibility(View.GONE);
         examReviewOverlay.setVisibility(View.GONE);
         mysteryOverlay.setVisibility(View.GONE);
+        aboutOverlay.setVisibility(View.GONE);
 
         int totalSolved = MathStore.getTotalSolvedCount(getContext());
         int fruits = FruitCatalog.countUnlocked(totalSolved);
