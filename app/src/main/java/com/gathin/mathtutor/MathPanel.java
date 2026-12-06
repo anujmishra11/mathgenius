@@ -65,14 +65,17 @@ final class MathPanel extends FrameLayout {
     private TextView examLbl;
     private final LinearLayout[] topicCards = new LinearLayout[6];
     private final TextView[] topicSubs = new TextView[6];
+    private final KingdomBadgeView[] topicKingdoms = new KingdomBadgeView[6];
     private final View[] topicBars = new View[6];
     private final TextView[] examBtns = new TextView[5]; // 4 Full Exams + 1 Quick 15m
     private TextView lockNoticeBanner;
 
     // Quiz views
     private LinearLayout quizLayer;
+    private MascotView quizMascot;
     private TextView quizHeaderInfo;
     private TextView quizPointsBadge;
+    private TextView quizFruitBadge;
     private TextView quizTimerText;
     private TextView quizGearBtn;
     private TextView quizExitBtn;
@@ -95,6 +98,8 @@ final class MathPanel extends FrameLayout {
 
     // Result views
     private LinearLayout resultLayer;
+    private MascotView resMascot;
+    private FruitTreeView resFruitTree;
     private TextView resTitle;
     private TextView resScore;
     private TextView resFruitBanner;
@@ -102,6 +107,8 @@ final class MathPanel extends FrameLayout {
     private TextView resReviewBtn;
     private TextView resAgainBtn;
     private TextView resHomeBtn;
+
+    private ParticleView particleView;
 
     // Overlays: Settings Modal, Fruit Book Modal, Pre-Submit Skip Review Modal
     private FrameLayout settingsOverlay;
@@ -191,6 +198,7 @@ final class MathPanel extends FrameLayout {
         fruitOverlay = buildFruitOverlay(context);
         examReviewOverlay = buildExamReviewOverlay(context);
         mysteryOverlay = buildMysteryOverlay(context);
+        particleView = new ParticleView(context);
 
         addView(notebookBackdrop, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(welcomeLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
@@ -201,6 +209,10 @@ final class MathPanel extends FrameLayout {
         addView(fruitOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(examReviewOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(mysteryOverlay, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addView(particleView, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+
+        setClipChildren(false);
+        setClipToPadding(false);
 
         showWelcome();
     }
@@ -349,16 +361,18 @@ final class MathPanel extends FrameLayout {
 
         root.addView(top, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
 
-        // Practice Section
+        // Practice Worlds (3x2 Kingdom Destinations)
         TextView pracLbl = makeText(12, 0xFFA7C4BC, true);
         pracLbl.setLetterSpacing(0.06f);
-        pracLbl.setText("PRACTICE BY TOPIC (" + GradeConfig.getActive().label.toUpperCase(Locale.US) + ")");
+        pracLbl.setText("EXPLORE MATH WORLDS (" + GradeConfig.getActive().label.toUpperCase(Locale.US) + ")");
         pracLbl.setPadding(0, 0, 0, dp(8));
         root.addView(pracLbl);
 
         for (int r = 0; r < 2; r++) {
             LinearLayout row = new LinearLayout(c);
             row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setClipChildren(false);
+            row.setClipToPadding(false);
             LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                     LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
             rlp.bottomMargin = dp(12);
@@ -367,19 +381,33 @@ final class MathPanel extends FrameLayout {
                 final int topic = r * 3 + col;
                 LinearLayout card = new LinearLayout(c);
                 card.setOrientation(LinearLayout.VERTICAL);
-                card.setPadding(dp(18), dp(12), dp(18), dp(12));
+                card.setPadding(dp(16), dp(12), dp(16), dp(12));
+                card.setElevation(dp(4));
                 card.setFocusable(true);
                 card.setFocusableInTouchMode(true);
                 card.setClickable(true);
 
+                LinearLayout topRow = new LinearLayout(c);
+                topRow.setOrientation(LinearLayout.HORIZONTAL);
+                topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+                LinearLayout textCol = new LinearLayout(c);
+                textCol.setOrientation(LinearLayout.VERTICAL);
                 TextView tTitle = makeText(16, 0xFFFAF7F0, true);
                 tTitle.setText(MathStore.TOPIC_ICONS[topic] + "  " + MathStore.TOPIC_TITLES[topic]);
-                card.addView(tTitle);
+                textCol.addView(tTitle);
 
                 TextView tSub = makeText(12, 0xFFB8D4CC, false);
-                tSub.setPadding(0, dp(5), 0, dp(6));
-                card.addView(tSub);
+                tSub.setPadding(0, dp(4), 0, dp(6));
+                textCol.addView(tSub);
                 topicSubs[topic] = tSub;
+
+                topRow.addView(textCol, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+
+                KingdomBadgeView kb = new KingdomBadgeView(c);
+                topRow.addView(kb, new LinearLayout.LayoutParams(dp(48), dp(46)));
+                topicKingdoms[topic] = kb;
+                card.addView(topRow);
 
                 FrameLayout barTrack = new FrameLayout(c);
                 GradientDrawable trackBg = new GradientDrawable();
@@ -396,10 +424,13 @@ final class MathPanel extends FrameLayout {
                 topicBars[topic] = barFill;
 
                 styleTopicCard(card, topic, false);
-                card.setOnFocusChangeListener((v, hasFocus) -> styleTopicCard(card, topic, hasFocus));
+                card.setOnFocusChangeListener((v, hasFocus) -> {
+                    styleTopicCard(card, topic, hasFocus);
+                    animateFocus(card, hasFocus);
+                });
                 card.setOnClickListener(v -> startPractice(topic));
 
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(90), 1f);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(96), 1f);
                 if (col < 2) clp.rightMargin = dp(12);
                 row.addView(card, clp);
                 topicCards[topic] = card;
@@ -450,21 +481,35 @@ final class MathPanel extends FrameLayout {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(40), dp(20), dp(40), dp(18));
 
-        // Clean Quiz Top Bar: Q progress, points, timer, Gear Settings, Exit
+        // Clean Quiz Top Bar: Mascot, Q progress, tier badge, fruit progress, timer, Gear, Exit
         LinearLayout top = new LinearLayout(c);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(0, 0, 0, dp(10));
 
+        quizMascot = new MascotView(c);
+        top.addView(quizMascot, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        addSpacer(top, 8);
+
         quizHeaderInfo = makeText(16, 0xFFFAF7F0, true);
         top.addView(quizHeaderInfo);
 
-        addSpacer(top, 12);
+        addSpacer(top, 10);
         quizPointsBadge = makeText(12, 0xFF0F172A, true);
         quizPointsBadge.setPadding(dp(10), dp(4), dp(10), dp(4));
         top.addView(quizPointsBadge);
 
-        addSpacer(top, 12);
+        addSpacer(top, 10);
+        quizFruitBadge = makeText(12, 0xFF34D399, true);
+        quizFruitBadge.setPadding(dp(10), dp(4), dp(10), dp(4));
+        GradientDrawable qfbg = new GradientDrawable();
+        qfbg.setCornerRadius(dp(10));
+        qfbg.setColor(0x2234D399);
+        qfbg.setStroke(dp(1), 0x5534D399);
+        quizFruitBadge.setBackground(qfbg);
+        top.addView(quizFruitBadge);
+
+        addSpacer(top, 10);
         quizTimerText = makeText(14, 0xFFFBBF24, true);
         top.addView(quizTimerText);
 
@@ -485,9 +530,12 @@ final class MathPanel extends FrameLayout {
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(26), dp(18), dp(26), dp(18));
-        GradientDrawable cbg = new GradientDrawable();
-        cbg.setColor(0xFFFAF7F0);
-        cbg.setCornerRadius(dp(18));
+        card.setElevation(dp(10));
+        GradientDrawable cbg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFFFFFDF8, 0xFFF7F2E7}
+        );
+        cbg.setCornerRadius(dp(20));
         cbg.setStroke(dp(2), 0xFFD6CEBF);
         card.setBackground(cbg);
 
@@ -579,6 +627,7 @@ final class MathPanel extends FrameLayout {
                 if (!answeredCurrent) {
                     boolean picked = isExamMode && qIdx < examAnswers.length && examAnswers[qIdx] == idx;
                     styleChoice(cb, picked ? 3 : 0, hasFocus);
+                    animateFocus(cb, hasFocus);
                 }
             });
             cb.setOnClickListener(v -> onChoiceSelected(idx));
@@ -643,12 +692,25 @@ final class MathPanel extends FrameLayout {
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(dp(34), dp(26), dp(34), dp(26));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xEE17362E);
+        card.setPadding(dp(34), dp(22), dp(34), dp(22));
+        card.setElevation(dp(12));
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{0xEE183C33, 0xEE112822}
+        );
         bg.setCornerRadius(dp(22));
         bg.setStroke(dp(2), 0x88F59E0B);
         card.setBackground(bg);
+
+        LinearLayout heroRow = new LinearLayout(c);
+        heroRow.setOrientation(LinearLayout.HORIZONTAL);
+        heroRow.setGravity(Gravity.CENTER);
+        resMascot = new MascotView(c);
+        heroRow.addView(resMascot, new LinearLayout.LayoutParams(dp(92), dp(92)));
+        addSpacer(heroRow, 16);
+        resFruitTree = new FruitTreeView(c);
+        heroRow.addView(resFruitTree, new LinearLayout.LayoutParams(dp(140), dp(124)));
+        card.addView(heroRow);
 
         resTitle = makeText(24, 0xFFFAF7F0, true);
         resTitle.setTypeface(Typeface.create("serif", Typeface.BOLD));
@@ -1159,7 +1221,8 @@ final class MathPanel extends FrameLayout {
         for (int t = 0; t < 6; t++) {
             List<MathQuestion> pool = MathBank.getTopicQuestions(t);
             int seen = MathStore.countSeenInPool(getContext(), pool);
-            topicSubs[t].setText(seen + " / " + pool.size() + " solved");
+            topicKingdoms[t].bind(seen, pool.size(), MathStore.TOPIC_ACCENTS[t]);
+            topicSubs[t].setText(topicKingdoms[t].getKingdomTierName() + " · " + topicKingdoms[t].getPercent() + "% (" + seen + "/" + pool.size() + ")");
             final int fSeen = seen;
             final int fTotal = Math.max(1, pool.size());
             final View bar = topicBars[t];
@@ -1302,6 +1365,10 @@ final class MathPanel extends FrameLayout {
                 : (isExamMode ? (currentExamIdx == 4 ? "Quick Sprint · " : "Exam " + (currentExamIdx + 1) + " · ")
                 : MathStore.TOPIC_ICONS[currentTopic] + " "));
         quizHeaderInfo.setText(prefix + "Q " + (qIdx + 1) + " / " + sessionQs.size());
+        int totalSolved = MathStore.getTotalSolvedCount(getContext());
+        quizMascot.bind(totalSolved);
+        quizMascot.setMood(MascotView.MOOD_IDLE);
+        quizFruitBadge.setText("🌳 " + FruitCatalog.countUnlocked(totalSolved) + "/25");
 
         if (isExamMode) {
             quizPointsBadge.setText(q.points + " pts");
@@ -1428,17 +1495,24 @@ final class MathPanel extends FrameLayout {
             }
         }
 
+        animatePress(choiceBtns[idx]);
         boolean correct = (idx == q.correctIdx);
         if (correct) {
             earnedPoints += q.points;
             if (q.points == 3) c3Hit++;
             else if (q.points == 4) c4Hit++;
             else c5Hit++;
-        } else if (!isReviewMode) {
-            missedQs.add(q);
+            quizMascot.setMood(MascotView.MOOD_CELEBRATE);
+            particleView.burst(ParticleView.MODE_CELEBRATE, getWidth() * 0.5f, getHeight() * 0.42f);
+        } else {
+            if (!isReviewMode) missedQs.add(q);
+            quizMascot.setMood(MascotView.MOOD_ENCOURAGE);
+            animateShake(choiceBtns[idx]);
         }
 
         for (int i = 0; i < 5; i++) {
+            choiceBtns[i].setScaleX(1f);
+            choiceBtns[i].setScaleY(1f);
             if (i == q.correctIdx) styleChoice(choiceBtns[i], 1, false);
             else if (i == idx) styleChoice(choiceBtns[i], 2, false);
             else styleChoice(choiceBtns[i], 0, false);
@@ -1569,6 +1643,17 @@ final class MathPanel extends FrameLayout {
         int oldFruits = FruitCatalog.countUnlocked(sessionStartSolved);
         int newFruits = FruitCatalog.countUnlocked(totalSolved);
         int rem = FruitCatalog.remainingForNext(totalSolved);
+
+        resMascot.bind(totalSolved);
+        resMascot.setMood(MascotView.MOOD_CELEBRATE);
+        resFruitTree.setVisibility(View.VISIBLE);
+        resFruitTree.bind(totalSolved, MathStore.getUnlockedDecorations(getContext()));
+        if (!isExamMode && newFruits > oldFruits) {
+            resFruitTree.animateNewestFruit();
+            particleView.burst(ParticleView.MODE_FRUIT, getWidth() * 0.5f, getHeight() * 0.35f);
+        } else if (isExamMode || isDailyAdventure) {
+            particleView.burst(ParticleView.MODE_MATH, getWidth() * 0.5f, getHeight() * 0.35f);
+        }
 
         boolean earnMysteryBox = isDailyAdventure || isExamMode || (newFruits > oldFruits);
 
@@ -1707,6 +1792,8 @@ final class MathPanel extends FrameLayout {
         handler.removeCallbacksAndMessages(null);
         notebookBackdrop.setAnimating(false);
         welcomeMascot.setAnimating(false);
+        quizMascot.setAnimating(false);
+        resMascot.setAnimating(false);
         if (tts != null) {
             tts.stop();
             tts.shutdown();
@@ -1732,11 +1819,15 @@ final class MathPanel extends FrameLayout {
         TextView tv = makeText(13, Color.WHITE, true);
         tv.setText(text);
         tv.setPadding(dp(12), dp(7), dp(12), dp(7));
+        tv.setElevation(dp(4));
         tv.setFocusable(true);
         tv.setFocusableInTouchMode(true);
         tv.setClickable(true);
         stylePill(tv, false);
-        tv.setOnFocusChangeListener((v, hasFocus) -> stylePill(tv, hasFocus));
+        tv.setOnFocusChangeListener((v, hasFocus) -> {
+            stylePill(tv, hasFocus);
+            animateFocus(tv, hasFocus);
+        });
         tv.setOnClickListener(click);
         return tv;
     }
@@ -1745,61 +1836,101 @@ final class MathPanel extends FrameLayout {
         TextView tv = makeText(14, 0xFF0F172A, true);
         tv.setText(text);
         tv.setPadding(dp(18), dp(9), dp(18), dp(9));
+        tv.setElevation(dp(6));
         tv.setFocusable(true);
         tv.setFocusableInTouchMode(true);
         tv.setClickable(true);
         stylePrimaryPill(tv, false);
-        tv.setOnFocusChangeListener((v, hasFocus) -> stylePrimaryPill(tv, hasFocus));
+        tv.setOnFocusChangeListener((v, hasFocus) -> {
+            stylePrimaryPill(tv, hasFocus);
+            animateFocus(tv, hasFocus);
+        });
         tv.setOnClickListener(click);
         return tv;
     }
 
     private void stylePill(TextView tv, boolean focused) {
-        GradientDrawable d = new GradientDrawable();
+        GradientDrawable d = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                focused ? new int[]{0xFF2D6657, 0xFF1F4B3F} : new int[]{0xFF1A3D34, 0xFF132D26}
+        );
         d.setCornerRadius(dp(12));
-        d.setColor(focused ? 0xFF285549 : 0xFF17362E);
         d.setStroke(dp(focused ? 2 : 1), focused ? 0xFFFBBF24 : 0x44FFFFFF);
         tv.setBackground(d);
     }
 
     private void stylePrimaryPill(TextView tv, boolean focused) {
-        GradientDrawable d = new GradientDrawable();
+        GradientDrawable d = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                focused ? new int[]{0xFFFDE047, 0xFFF59E0B} : new int[]{0xFFFBBF24, 0xFFD97706}
+        );
         d.setCornerRadius(dp(12));
-        d.setColor(focused ? 0xFFFCD34D : 0xFFF59E0B);
-        d.setStroke(dp(focused ? 2 : 0), 0xFF1E293B);
+        d.setStroke(dp(focused ? 2 : 0), Color.WHITE);
         tv.setBackground(d);
     }
 
     private void styleTopicCard(LinearLayout card, int topic, boolean focused) {
         int accent = MathStore.TOPIC_ACCENTS[topic];
-        GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(16));
-        d.setColor(focused ? 0xFF214A3F : 0xE617362E);
-        d.setStroke(dp(focused ? 2 : 1), focused ? 0xFFFBBF24 : (accent & 0x88FFFFFF));
+        GradientDrawable d = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                focused ? new int[]{0xFF25594B, 0xFF193E34} : new int[]{0xE61B3E35, 0xE6122B24}
+        );
+        d.setCornerRadius(dp(18));
+        d.setStroke(dp(focused ? 3 : 1), focused ? 0xFFFBBF24 : (accent & 0x88FFFFFF));
         card.setBackground(d);
     }
 
     private void styleChoice(TextView cb, int state, boolean focused) {
-        GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(12));
+        GradientDrawable d;
         if (state == 1) { // correct
-            d.setColor(0xFFDCFCE7);
+            d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFDCFCE7, 0xFFBBF7D0});
             d.setStroke(dp(2), 0xFF16A34A);
             cb.setTextColor(0xFF14532D);
-        } else if (state == 2) { // wrong
-            d.setColor(0xFFFEE2E2);
-            d.setStroke(dp(2), 0xFFDC2626);
-            cb.setTextColor(0xFF7F1D1D);
+        } else if (state == 2) { // encouraging incorrect (warm amber, no harsh red)
+            d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFFFEF3C7, 0xFFFDE68A});
+            d.setStroke(dp(2), 0xFFD97706);
+            cb.setTextColor(0xFF78350F);
         } else if (state == 3) { // exam selected
-            d.setColor(focused ? 0xFFFDE68A : 0xFFDBEAFE);
+            d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    focused ? new int[]{0xFFFEF08A, 0xFFFDE047} : new int[]{0xFFDBEAFE, 0xFFBFDBFE});
             d.setStroke(dp(2), focused ? 0xFFD97706 : 0xFF2563EB);
             cb.setTextColor(0xFF1E293B);
         } else {
-            d.setColor(focused ? 0xFFFEF3C7 : 0xFFFFFFFF);
-            d.setStroke(dp(focused ? 2 : 1), focused ? 0xFFD97706 : 0xFFCBD5E1);
+            d = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    focused ? new int[]{0xFFFEF3C7, 0xFFFDE68A} : new int[]{0xFFFFFFFF, 0xFFF1F5F9});
+            d.setStroke(dp(focused ? 3 : 1), focused ? 0xFFD97706 : 0xFFCBD5E1);
             cb.setTextColor(0xFF1E293B);
         }
+        d.setCornerRadius(dp(14));
         cb.setBackground(d);
+        cb.setElevation(dp(focused ? 10 : 4));
+    }
+
+    private void animateFocus(View v, boolean hasFocus) {
+        float target = hasFocus ? 1.08f : 1.0f;
+        v.animate().cancel();
+        v.animate()
+                .scaleX(target)
+                .scaleY(target)
+                .translationZ(hasFocus ? dp(8) : 0f)
+                .setDuration(130L)
+                .setInterpolator(hasFocus ? new android.view.animation.OvershootInterpolator(1.6f)
+                        : new android.view.animation.DecelerateInterpolator())
+                .start();
+    }
+
+    private void animatePress(View v) {
+        v.animate().cancel();
+        v.setScaleX(0.94f);
+        v.setScaleY(0.94f);
+        v.animate().scaleX(1f).scaleY(1f).setDuration(140L)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(1.5f)).start();
+    }
+
+    private void animateShake(View v) {
+        float dx = dp(7);
+        android.animation.ObjectAnimator.ofFloat(v, "translationX", 0f, -dx, dx, -dx * 0.6f, dx * 0.6f, 0f)
+                .setDuration(320L).start();
     }
 
     private void addSpacer(LinearLayout parent, int wDp) {

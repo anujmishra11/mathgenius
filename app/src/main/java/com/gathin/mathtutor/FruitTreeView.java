@@ -15,6 +15,7 @@ final class FruitTreeView extends View {
 
     private int unlockedCount = 0;
     private int totalSolved = 0;
+    private float newestFruitScale = 1.0f;
     private java.util.Set<String> decorations = java.util.Collections.emptySet();
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -41,7 +42,19 @@ final class FruitTreeView extends View {
         this.totalSolved = Math.max(0, totalSolved);
         this.unlockedCount = FruitCatalog.countUnlocked(this.totalSolved);
         this.decorations = decorations != null ? decorations : java.util.Collections.emptySet();
+        this.newestFruitScale = 1.0f;
         invalidate();
+    }
+
+    void animateNewestFruit() {
+        android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        anim.setDuration(1400L);
+        anim.setInterpolator(new android.view.animation.OvershootInterpolator(1.8f));
+        anim.addUpdateListener(a -> {
+            newestFruitScale = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        anim.start();
     }
 
     @Override
@@ -92,7 +105,11 @@ final class FruitTreeView extends View {
             FruitCatalog.Fruit f = FruitCatalog.FRUITS[i];
             float fx = cx + FRUIT_SPOTS[i][0] * w;
             float fy = h * FRUIT_SPOTS[i][1];
+            float sc = (i == unlockedCount - 1) ? newestFruitScale : 1.0f;
+            if (sc <= 0.02f) continue;
 
+            canvas.save();
+            canvas.scale(sc, sc, fx, fy);
             paint.setColor(f.color);
             canvas.drawCircle(fx, fy, 11f * d, paint);
             strokePaint.setColor(0xBBFFFFFF);
@@ -102,6 +119,7 @@ final class FruitTreeView extends View {
             textPaint.setColor(Color.WHITE);
             textPaint.setTextSize(12f * d);
             canvas.drawText(f.emoji, fx, fy + 4.5f * d, textPaint);
+            canvas.restore();
         }
 
         // Draw unlocked Mystery Box decorations on & around the tree

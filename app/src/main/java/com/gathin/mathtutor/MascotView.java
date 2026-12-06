@@ -18,7 +18,12 @@ import android.view.View;
  */
 final class MascotView extends View {
 
+    static final int MOOD_IDLE = 0;
+    static final int MOOD_CELEBRATE = 1;
+    static final int MOOD_ENCOURAGE = 2;
+
     private int stage = 0;
+    private int mood = MOOD_IDLE;
     private float bob = 0f;
     private boolean animating = true;
 
@@ -39,6 +44,11 @@ final class MascotView extends View {
         invalidate();
     }
 
+    void setMood(int mood) {
+        this.mood = mood;
+        invalidate();
+    }
+
     void setAnimating(boolean active) {
         this.animating = active;
         if (active) invalidate();
@@ -53,11 +63,13 @@ final class MascotView extends View {
         float d = getResources().getDisplayMetrics().density;
 
         float cx = w * 0.5f;
-        float cy = h * 0.52f + (float) Math.sin(bob) * 3.5f * d;
+        float jumpAmp = (mood == MOOD_CELEBRATE) ? 7.5f * d : 3.5f * d;
+        float jumpSpeed = (mood == MOOD_CELEBRATE) ? 2.2f : 1.0f;
+        float cy = h * 0.52f + (float) Math.sin(bob * jumpSpeed) * jumpAmp;
         float sz = Math.min(w, h) * 0.34f;
 
         // Soft aura
-        paint.setColor(stage == 4 ? 0x33FBBF24 : 0x2234D399);
+        paint.setColor(mood == MOOD_CELEBRATE ? 0x44FBBF24 : (stage == 4 ? 0x33FBBF24 : 0x2234D399));
         canvas.drawCircle(cx, cy, sz * 1.25f, paint);
 
         if (stage == 0) {

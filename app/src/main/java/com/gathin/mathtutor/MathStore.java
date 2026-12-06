@@ -26,15 +26,15 @@ final class MathStore {
     static final int TOPIC_WORDS_FRACTIONS = 5;
 
     static final String[] TOPIC_TITLES = {
-            "Numbers & Operations",
-            "Geometry & Spatial",
-            "Patterns & Sequences",
-            "Logic & Deduction",
-            "Time, Money & Measure",
-            "Word & Fractions"
+            "Number Forest",
+            "Shape Mountain",
+            "Pattern Valley",
+            "Mystery Castle",
+            "Time Harbor",
+            "Story Village"
     };
 
-    static final String[] TOPIC_ICONS = {"🔢", "🧊", "🔷", "🧠", "⏰", "📖"};
+    static final String[] TOPIC_ICONS = {"🌲", "⛰️", "🌈", "🏰", "⚓", "🏡"};
 
     static final int[] TOPIC_ACCENTS = {
             0xFF38BDF8, // Sky
