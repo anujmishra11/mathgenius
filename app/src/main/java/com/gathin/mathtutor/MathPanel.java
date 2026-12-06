@@ -124,6 +124,7 @@ final class MathPanel extends FrameLayout {
 
     private FrameLayout fruitOverlay;
     private FruitTreeView fruitTreeView;
+    private TextView fruitSummaryText;
     private TextView fruitStreakText;
     private TextView fruitDetailText;
     private LinearLayout fruitGridContainer;
@@ -317,11 +318,15 @@ final class MathPanel extends FrameLayout {
     private LinearLayout buildHomeLayer(Context c) {
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
         root.setPadding(dp(44), dp(26), dp(44), dp(22));
 
         // Clean Top Bar: Brand + Grade Badge + Fruit Book Pill + Gear Settings
         LinearLayout top = new LinearLayout(c);
         top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setClipChildren(false);
+        top.setClipToPadding(false);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(0, 0, 0, dp(16));
 
@@ -447,6 +452,8 @@ final class MathPanel extends FrameLayout {
 
         LinearLayout examRow = new LinearLayout(c);
         examRow.setOrientation(LinearLayout.HORIZONTAL);
+        examRow.setClipChildren(false);
+        examRow.setClipToPadding(false);
         for (int i = 0; i < 5; i++) {
             final int eIdx = i;
             TextView eb = makePill("", v -> startExam(eIdx));
@@ -480,6 +487,8 @@ final class MathPanel extends FrameLayout {
     private LinearLayout buildQuizLayer(Context c) {
         LinearLayout root = new LinearLayout(c);
         root.setOrientation(LinearLayout.VERTICAL);
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
         root.setPadding(dp(40), dp(20), dp(40), dp(18));
 
         // Clean Quiz Top Bar: Mascot, Q progress, tier badge, fruit progress, timer, Gear, Exit
@@ -530,6 +539,8 @@ final class MathPanel extends FrameLayout {
 
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
+        card.setClipChildren(false);
+        card.setClipToPadding(false);
         card.setPadding(dp(26), dp(18), dp(26), dp(18));
         card.setElevation(dp(10));
         GradientDrawable cbg = new GradientDrawable(
@@ -604,11 +615,15 @@ final class MathPanel extends FrameLayout {
         String[] letters = {"A", "B", "C", "D", "E"};
         choiceRow1 = new LinearLayout(c);
         choiceRow1.setOrientation(LinearLayout.HORIZONTAL);
+        choiceRow1.setClipChildren(false);
+        choiceRow1.setClipToPadding(false);
         LinearLayout.LayoutParams r1lp = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
         r1lp.bottomMargin = dp(8);
 
         choiceRow2 = new LinearLayout(c);
         choiceRow2.setOrientation(LinearLayout.HORIZONTAL);
+        choiceRow2.setClipChildren(false);
+        choiceRow2.setClipToPadding(false);
 
         for (int i = 0; i < 5; i++) {
             final int idx = i;
@@ -908,6 +923,10 @@ final class MathPanel extends FrameLayout {
         hdr.addView(fruitCloseBtn);
         panel.addView(hdr);
 
+        fruitSummaryText = makeText(12, 0xFF94E2CD, true);
+        fruitSummaryText.setPadding(0, dp(4), 0, 0);
+        panel.addView(fruitSummaryText);
+
         LinearLayout body = new LinearLayout(c);
         body.setOrientation(LinearLayout.HORIZONTAL);
         body.setPadding(0, dp(12), 0, dp(8));
@@ -949,7 +968,14 @@ final class MathPanel extends FrameLayout {
 
     private void openFruitBook() {
         int totalSolved = MathStore.getTotalSolvedCount(getContext());
+        int totalBank = MathBank.getAllQuestions().size();
         int unlocked = FruitCatalog.countUnlocked(totalSolved);
+        int stage = MathStore.getDragonStage(totalSolved);
+        int nextDragon = MathStore.getNextDragonThreshold(totalSolved);
+        String dragonInfo = (stage >= 4) ? MathStore.DRAGON_STAGE_NAMES[stage] + " (Max!)"
+                : MathStore.DRAGON_STAGE_NAMES[stage] + " (grows at " + nextDragon + " Qs)";
+        fruitSummaryText.setText("Solved: " + totalSolved + " / " + totalBank + " Qs  ·  🐉 " + dragonInfo
+                + "  ·  🌳 1 Fruit = 10 Qs (250 Qs completes Tree)");
         int streak = MathStore.getStreakDays(getContext());
         String streakBadge = streak >= 30 ? "🏆 " + streak + "-day Legendary Streak!"
                 : (streak >= 7 ? "🌟 " + streak + "-day Rare Streak!"
@@ -1947,7 +1973,7 @@ final class MathPanel extends FrameLayout {
     }
 
     private void animateFocus(View v, boolean hasFocus) {
-        float target = hasFocus ? 1.09f : 1.0f;
+        float target = hasFocus ? 1.055f : 1.0f;
         v.animate().cancel();
         v.animate()
                 .scaleX(target)
