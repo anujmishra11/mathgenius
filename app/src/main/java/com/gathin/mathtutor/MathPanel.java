@@ -864,7 +864,16 @@ final class MathPanel extends FrameLayout {
         parent.addView(row);
     }
 
+    private void setBackgroundFocusBlocked(boolean block) {
+        int mode = block ? ViewGroup.FOCUS_BLOCK_DESCENDANTS : ViewGroup.FOCUS_AFTER_DESCENDANTS;
+        welcomeLayer.setDescendantFocusability(mode);
+        homeLayer.setDescendantFocusability(mode);
+        quizLayer.setDescendantFocusability(mode);
+        resultLayer.setDescendantFocusability(mode);
+    }
+
     private void openSettings() {
+        setBackgroundFocusBlocked(true);
         refreshSettingsLabels();
         settingsOverlay.setVisibility(View.VISIBLE);
         setTtsBtn.post(setTtsBtn::requestFocus);
@@ -872,8 +881,10 @@ final class MathPanel extends FrameLayout {
 
     private void closeSettings() {
         settingsOverlay.setVisibility(View.GONE);
+        setBackgroundFocusBlocked(false);
         if (uiState == STATE_HOME) {
             updateExamLabel();
+            updateExamButtons();
             homeGearBtn.post(homeGearBtn::requestFocus);
         } else if (uiState == STATE_QUIZ) {
             quizGearBtn.post(quizGearBtn::requestFocus);
@@ -1023,6 +1034,7 @@ final class MathPanel extends FrameLayout {
             int rem = FruitCatalog.remainingForNext(totalSolved);
             fruitDetailText.setText("Solve " + rem + " more practice questions to grow your first 🍎 Apple on the tree!");
         }
+        setBackgroundFocusBlocked(true);
         fruitOverlay.setVisibility(View.VISIBLE);
         fruitCloseBtn.post(fruitCloseBtn::requestFocus);
     }
@@ -1038,6 +1050,7 @@ final class MathPanel extends FrameLayout {
 
     private void closeFruitBook() {
         fruitOverlay.setVisibility(View.GONE);
+        setBackgroundFocusBlocked(false);
         if (uiState == STATE_HOME) fruitBadge.post(fruitBadge::requestFocus);
     }
 
@@ -1107,6 +1120,7 @@ final class MathPanel extends FrameLayout {
 
     private void closeExamReviewOverlay() {
         examReviewOverlay.setVisibility(View.GONE);
+        setBackgroundFocusBlocked(false);
     }
 
     // -------------------------------------------------------------------------
@@ -1159,6 +1173,7 @@ final class MathPanel extends FrameLayout {
         mysteryTitle.setText("Mystery Box Ready!");
         mysteryDesc.setText("Draco found a surprise chest for your hard work!");
         mysteryActionBtn.setText("✨ Open Box!");
+        setBackgroundFocusBlocked(true);
         mysteryOverlay.setVisibility(View.VISIBLE);
         android.animation.ObjectAnimator wobble = android.animation.ObjectAnimator.ofFloat(
                 mysteryEmoji, "rotation", -10f, 10f);
@@ -1196,6 +1211,7 @@ final class MathPanel extends FrameLayout {
             if (MathStore.isTtsEnabled(getContext())) speak(mysteryTitle.getText().toString());
         } else {
             mysteryOverlay.setVisibility(View.GONE);
+            setBackgroundFocusBlocked(false);
             resHomeBtn.post(resHomeBtn::requestFocus);
         }
     }
@@ -1208,6 +1224,7 @@ final class MathPanel extends FrameLayout {
         handler.removeCallbacks(timerTick);
         stopSpeaking();
 
+        setBackgroundFocusBlocked(false);
         notebookBackdrop.setVisibility(View.VISIBLE);
         notebookBackdrop.setAnimating(true);
         transitionIn(welcomeLayer);
@@ -1245,6 +1262,7 @@ final class MathPanel extends FrameLayout {
         handler.removeCallbacks(timerTick);
         stopSpeaking();
 
+        setBackgroundFocusBlocked(false);
         notebookBackdrop.setVisibility(View.VISIBLE);
         notebookBackdrop.setAnimating(true);
         welcomeMascot.setAnimating(false);
@@ -1266,7 +1284,6 @@ final class MathPanel extends FrameLayout {
         updateExamLabel();
         lockNoticeBanner.setVisibility(View.GONE);
 
-        int lowestSolved = MathStore.getLowestSectionSolved(getContext());
         for (int t = 0; t < 6; t++) {
             List<MathQuestion> pool = MathBank.getTopicQuestions(t);
             int seen = MathStore.countSeenInPool(getContext(), pool);
@@ -1286,11 +1303,21 @@ final class MathPanel extends FrameLayout {
             });
         }
 
+        updateExamButtons();
+
+        topicCards[0].post(topicCards[0]::requestFocus);
+    }
+
+    private void updateExamButtons() {
+        boolean showCond = MathStore.isShowExamConditions(getContext());
+        int lowestSolved = MathStore.getLowestSectionSolved(getContext());
         for (int e = 0; e < 4; e++) {
             boolean unlocked = MathStore.isExamUnlocked(getContext(), e);
             int req = MathStore.getExamRequiredSolved(e);
             if (!unlocked) {
-                examBtns[e].setText("🔒 Exam " + (e + 1) + "\nNeed " + req + "/sec (" + lowestSolved + ")");
+                examBtns[e].setText(showCond
+                        ? ("🔒 Exam " + (e + 1) + "\nNeed " + req + "/sec (" + lowestSolved + ")")
+                        : ("🔒 Exam " + (e + 1)));
                 examBtns[e].setAlpha(0.65f);
             } else {
                 int best = MathStore.getBestExamScore(getContext(), e);
@@ -1301,8 +1328,6 @@ final class MathPanel extends FrameLayout {
         int bestSprint = MathStore.getBestExamScore(getContext(), 4);
         examBtns[4].setText("⚡ Quick 15m\n" + (bestSprint >= 0 ? bestSprint + " pts" : "10 Qs"));
         examBtns[4].setAlpha(1.0f);
-
-        topicCards[0].post(topicCards[0]::requestFocus);
     }
 
     private void updateExamLabel() {
@@ -1628,6 +1653,7 @@ final class MathPanel extends FrameLayout {
             row.addView(qBtn, qlp);
         }
 
+        setBackgroundFocusBlocked(true);
         examReviewOverlay.setVisibility(View.VISIBLE);
         examBackBtn.post(examBackBtn::requestFocus);
     }
@@ -1765,6 +1791,7 @@ final class MathPanel extends FrameLayout {
         MathStore.setShowExamConditions(getContext(), next);
         refreshSettingsLabels();
         updateExamLabel();
+        updateExamButtons();
     }
 
     private void adjustScale(int delta) {
